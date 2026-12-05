@@ -13,7 +13,9 @@
 
 ## Web Access 的运行环境
 
-本仓库的 `web-access@1.0.0` 发行包内含预编译的 Go 程序，支持 macOS 和 Linux 的 x86-64、ARM64。安装后无需 Python 或 Go。搜索需要能访问 Exa 托管的 MCP 服务，无需 Exa API Key。搜索词和查询目标会发送给 Exa。
+本仓库保存 Web Access 的 Go 源码。发布 `web-access@1.0.0` 时，GitHub Actions 会编译 `search` 可执行文件，并将它打入 GitHub Release 的平台安装包（`.tar.gz`）。安装包覆盖 macOS 和 Linux 的 x86-64、ARM64。通过 Pigo 安装这些发布包无需安装 Python 或 Go。
+
+搜索需要访问 Exa 托管的 MCP 服务。搜索词和查询目标会发送给 Exa，无需 Exa API Key。
 
 请使用支持按平台选择扩展包的 Pigo。安装器按 **Pigo 可执行文件**的系统和架构选择归档。例如，在 Apple Silicon 上运行 x86-64 版 Pigo 时，会选 `darwin_amd64`。如果提示 `no package for`，请检查对应 Release 的 `SHA256SUMS` 和平台归档。
 

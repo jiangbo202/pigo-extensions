@@ -13,7 +13,9 @@ This is Pigo's separate extension package repository. The Pigo project provides 
 
 ## Web Access runtime requirements
 
-This repository’s `web-access@1.0.0` release archives include a prebuilt Go executable for macOS and Linux on x86-64 and ARM64. Users can install the release without Python or Go. Searching requires network access to Exa’s hosted MCP service and works without an Exa API key. Exa receives the search query and objective.
+This repository contains the Go source for Web Access. When publishing `web-access@1.0.0`, GitHub Actions builds the `search` executable and includes it in the platform-specific `.tar.gz` archives on GitHub Releases. The archives cover macOS and Linux on x86-64 and ARM64. Installing them with Pigo requires neither Python nor Go.
+
+Searching requires access to Exa’s hosted MCP service. Exa receives the search query and objective. An Exa API key is optional.
 
 Use a Pigo build that supports platform-specific packages. The installer selects the archive for the **Pigo executable’s** operating system and architecture. For example, an x86-64 Pigo build running on Apple Silicon selects `darwin_amd64`. If Pigo reports `no package for`, check the release’s `SHA256SUMS` and platform archives.
 
