@@ -25,6 +25,15 @@ jobs:
         if: startsWith(github.ref_name, 'web-access-v')
         working-directory: web-access
         run: go test ./...
+      - uses: actions/setup-go@v5
+        if: startsWith(github.ref_name, 'mcp-adapter-v')
+        with:
+          go-version-file: mcp-adapter/go.mod
+          cache: false
+      - name: Test MCP Adapter
+        if: startsWith(github.ref_name, 'mcp-adapter-v')
+        working-directory: mcp-adapter
+        run: go test ./...
       - name: Build release assets
         run: python3 scripts/build_release.py "$GITHUB_REF_NAME" "$RUNNER_TEMP/extension-release"
       - name: Publish release

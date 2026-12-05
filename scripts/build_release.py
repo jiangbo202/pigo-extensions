@@ -15,8 +15,11 @@ import tempfile
 
 TAG = re.compile(r"([A-Za-z0-9][A-Za-z0-9_-]{0,47}?)-v([0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?)")
 ROOT = Path(__file__).resolve().parents[1]
-WEB_ACCESS_TARGETS = ("darwin_amd64", "darwin_arm64", "linux_amd64", "linux_arm64")
-WEB_ACCESS_ENTRY = "extensions/web-access/search"
+GO_TARGETS = ("darwin_amd64", "darwin_arm64", "linux_amd64", "linux_arm64")
+GO_ENTRIES = {
+    "web-access": "extensions/web-access/search",
+    "mcp-adapter": "extensions/mcp-adapter/mcp",
+}
 
 
 def sha256(path):
@@ -24,19 +27,19 @@ def sha256(path):
         return hashlib.file_digest(source, "sha256").hexdigest()
 
 
-def write_archive(asset, directory, manifest, executable=None):
+def write_archive(asset, directory, manifest, executable=None, entry=None):
     files = manifest["files"]
     with tarfile.open(asset, "x:gz") as archive:
         if executable is None:
             archive.add(directory / "package.json", arcname="package.json", recursive=False)
         else:
-            package = {**manifest, "files": {**files, WEB_ACCESS_ENTRY: sha256(executable)}}
+            package = {**manifest, "files": {**files, entry: sha256(executable)}}
             data = (json.dumps(package, indent=2) + "\n").encode("utf-8")
             header = tarfile.TarInfo("package.json")
             header.size = len(data)
             header.mode = 0o644
             archive.addfile(header, io.BytesIO(data))
-            archive.add(executable, arcname=WEB_ACCESS_ENTRY, recursive=False)
+            archive.add(executable, arcname=entry, recursive=False)
         for name in sorted(files):
             archive.add(directory / name, arcname=name, recursive=False)
 
@@ -72,9 +75,9 @@ def build(tag, output):
     with tempfile.TemporaryDirectory(dir=output.parent) as temporary:
         stage = Path(temporary).resolve()
         assets = []
-        if package_id == "web-access":
-            executable = stage / "search"
-            for target in WEB_ACCESS_TARGETS:
+        if entry := GO_ENTRIES.get(package_id):
+            executable = stage / Path(entry).name
+            for target in GO_TARGETS:
                 goos, goarch = target.split("_")
                 env = dict(os.environ, GOOS=goos, GOARCH=goarch, CGO_ENABLED="0", GOWORK="off")
                 subprocess.run(
@@ -83,7 +86,7 @@ def build(tag, output):
                 )
                 executable.chmod(0o755)
                 asset = stage / f"{package_id}_{version}_{target}.tar.gz"
-                write_archive(asset, directory, manifest, executable)
+                write_archive(asset, directory, manifest, executable, entry)
                 assets.append(asset)
         else:
             asset = stage / f"{package_id}_{version}.tar.gz"

@@ -30,6 +30,13 @@ jobs:
           if [ -n "$files" ]; then printf '%s\n' "$files"; exit 1; fi
           go vet ./...
           go test -race ./...
+      - name: Check MCP Adapter
+        working-directory: mcp-adapter
+        run: |
+          files="$(gofmt -l .)"
+          if [ -n "$files" ]; then printf '%s\n' "$files"; exit 1; fi
+          go vet ./...
+          go test -race ./...
       - name: Build Pigo
         working-directory: pigo-core
         run: go build -o "$RUNNER_TEMP/pigo" ./cmd/pigo

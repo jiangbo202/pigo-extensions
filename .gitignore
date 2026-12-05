@@ -32,3 +32,7 @@ auth.json
 /web-access/extensions/web-access/search
 /web-access/extensions/web-access/search.exe
 /pigo-core/
+
+/mcp-adapter/mcp-adapter
+/mcp-adapter/*.test
+/mcp-adapter/extensions/mcp-adapter/mcp

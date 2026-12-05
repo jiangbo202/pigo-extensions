@@ -1,0 +1,10 @@
+{
+  "id": "mcp-adapter",
+  "version": "1.0.0",
+  "files": {
+    "LICENSE": "b9274dd01d69f9ca6b98baf417add9009a4698a579de23b9078777799e945726",
+    "extensions/mcp-adapter/extension.json": "509ec80d3a9e8c0c2ccbe31d82864834c0084026c86cc5abc5c7aa0bbf2c9ba4",
+    "README.md": "89c0fd19cfdc518b91d96345f5b5ee2444643705613fdc2a28b2d5556ff4e34b",
+    "CHANGELOG.md": "d94ea69a5e2053c038404ff1457251b2b4541d7340a72adb2acdd005dac3bb55"
+  }
+}

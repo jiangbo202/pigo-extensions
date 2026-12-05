@@ -3,6 +3,8 @@
   "version": "1.0.0",
   "files": {
     "LICENSE": "b9274dd01d69f9ca6b98baf417add9009a4698a579de23b9078777799e945726",
-    "extensions/web-access/extension.json": "8c709e3fa2f00b825c4f65479595fa317629dbc8cb0b5ddc30a6c241b4c69206"
+    "extensions/web-access/extension.json": "8c709e3fa2f00b825c4f65479595fa317629dbc8cb0b5ddc30a6c241b4c69206",
+    "README.md": "4be68c0d0faefc3db9b19df6a83d73968d2bd8505bc5fa8591e81c111f977735",
+    "CHANGELOG.md": "1d21afe025a458d419ce7f7289370d02ce13d10527437aa47907e0e4021476be"
   }
 }
