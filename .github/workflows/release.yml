@@ -1,0 +1,38 @@
+name: Release an extension
+
+on:
+  push:
+    tags: ['*-v*']
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        if: startsWith(github.ref_name, 'web-access-v')
+        with:
+          go-version-file: web-access/go.mod
+          cache: false
+      - name: Test web-access
+        if: startsWith(github.ref_name, 'web-access-v')
+        working-directory: web-access
+        run: go test ./...
+      - name: Build release assets
+        run: python3 scripts/build_release.py "$GITHUB_REF_NAME" "$RUNNER_TEMP/extension-release"
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          options=()
+          case "$GITHUB_REF_NAME" in *-v[0-9]*.[0-9]*.[0-9]*-*) options+=(--prerelease) ;; esac
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" \
+            --notes "Pigo extension package for $GITHUB_REF_NAME." "${options[@]}" \
+            "$RUNNER_TEMP/extension-release/"*

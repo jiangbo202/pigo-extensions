@@ -1,0 +1,37 @@
+name: Check extensions
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: jiangbo202/pigo
+          ref: main
+          path: pigo-core
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: pigo-core/go.mod
+          cache-dependency-path: pigo-core/go.sum
+      - name: Check Web Access
+        working-directory: web-access
+        run: |
+          files="$(gofmt -l .)"
+          if [ -n "$files" ]; then printf '%s\n' "$files"; exit 1; fi
+          go vet ./...
+          go test -race ./...
+      - name: Build Pigo
+        working-directory: pigo-core
+        run: go build -o "$RUNNER_TEMP/pigo" ./cmd/pigo
+      - name: Build and install extension candidates
+        run: bash scripts/smoke_packages.sh "$RUNNER_TEMP/pigo"

@@ -1,0 +1,34 @@
+# macOS metadata
+.DS_Store
+
+# Python bytecode and local environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Local settings and credentials
+.pigo/
+auth.json
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.key
+*.pem
+*.p12
+*.pfx
+
+# Release artifacts
+/dist/
+/*.tar.gz
+/SHA256SUMS
+
+# Local Go builds and Pigo checkout used for package validation
+/web-access/web-access
+/web-access/web-access.exe
+/web-access/*.test
+/web-access/*.test.exe
+/web-access/extensions/web-access/search
+/web-access/extensions/web-access/search.exe
+/pigo-core/

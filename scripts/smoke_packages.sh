@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [ "$#" -ne 1 ] || [ ! -x "$1" ]; then
+  echo "Usage: bash scripts/smoke_packages.sh /path/to/pigo" >&2
+  exit 2
+fi
+pigo="$(cd -- "$(dirname -- "$1")" && pwd)/$(basename -- "$1")"
+cd -- "$(dirname -- "$0")/.."
+
+scratch="$(mktemp -d)"
+trap 'rm -rf -- "$scratch"' EXIT
+
+for package in project-checks web-access; do
+  version="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["version"])' "$package/package.json")"
+  assets="$scratch/$package-assets"
+  python3 scripts/build_release.py "$package-v$version" "$assets"
+  (cd "$assets" && shasum -a 256 -c SHA256SUMS)
+
+  asset="${package}_${version}.tar.gz"
+  if [ "$package" = web-access ]; then
+    asset="${package}_${version}_$(go env GOHOSTOS)_$(go env GOHOSTARCH).tar.gz"
+  fi
+  mkdir "$scratch/$package"
+  tar -xzf "$assets/$asset" -C "$scratch/$package"
+  "$pigo" --agent-dir "$scratch/agent" package install "$scratch/$package"
+done
+
+packages="$("$pigo" --agent-dir "$scratch/agent" package list)"
+printf '%s\n' "$packages"
+grep -Eq '^project-checks@[^[:space:]]+[[:space:]]+active' <<<"$packages"
+grep -Eq '^web-access@[^[:space:]]+[[:space:]]+active' <<<"$packages"
+
+resources="$("$pigo" --agent-dir "$scratch/agent" --resources)"
+grep -Eq '^extensions[[:space:]]+web-access[[:space:]]' <<<"$resources"
+grep -Eq '^skills[[:space:]]+project-checks[[:space:]]' <<<"$resources"
+grep -Eq '^templates[[:space:]]+project-check-report[[:space:]]' <<<"$resources"
+preview="$("$pigo" --agent-dir "$scratch/agent" --template project-check-report \
+  --template-args '{"target":"smoke target","results":"go test ./... passed"}' --preview-template)"
+grep -Fq 'project checks for smoke target' <<<"$preview"
+grep -Fq 'go test ./... passed' <<<"$preview"
+
+handshake="$(printf '%s\n' '{"id":1,"method":"initialize","params":{"protocol_version":1}}' |
+  "$scratch/web-access/extensions/web-access/search")"
+python3 -c 'import json, sys; reply = json.load(sys.stdin); assert reply == {"id": 1, "result": {"protocol_version": 1, "extension_id": "web-access"}}, reply' <<<"$handshake"
+echo "Verified Pigo package installation, resources, template rendering, and extension handshake."

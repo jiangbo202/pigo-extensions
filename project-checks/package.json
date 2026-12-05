@@ -1,0 +1,9 @@
+{
+  "id": "project-checks",
+  "version": "1.0.0",
+  "files": {
+    "LICENSE": "b9274dd01d69f9ca6b98baf417add9009a4698a579de23b9078777799e945726",
+    "skills/project-checks/SKILL.md": "e76d224720f5e82094a58cb1fd302d28f6ea95ee6189f29925ee07f3bddadb78",
+    "templates/project-check-report.md": "af967dd4665e7662c8ec8fd9dad5f41409ff8c8c36f95e50c97f3da0c9eccc07"
+  }
+}

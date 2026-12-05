@@ -1,0 +1,2 @@
+# Keep the bytes hashed by package manifests consistent across checkouts.
+* text=auto eol=lf
