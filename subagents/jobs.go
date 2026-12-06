@@ -37,7 +37,17 @@ type workflowJob struct {
 	Delivery    string    `json:"delivery,omitempty"`
 }
 
-func openQueue(scope string) (*os.Root, error) {
+type jobQueue struct {
+	*os.Root
+	parent *os.Root
+	scope  string
+}
+
+func (q *jobQueue) Close() error {
+	return errors.Join(q.Root.Close(), q.parent.Close())
+}
+
+func openQueue(scope string) (*jobQueue, error) {
 	if !filepath.IsAbs(scope) || filepath.Base(scope) == ".pigo" {
 		return nil, errors.New("Subagents jobs require a user agent directory")
 	}
@@ -54,7 +64,12 @@ func openQueue(scope string) (*os.Root, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer parent.Close()
+	var queue *os.Root
+	defer func() {
+		if queue == nil {
+			_ = parent.Close()
+		}
+	}()
 	if err := parent.Mkdir(jobDirectory, 0700); err != nil && !errors.Is(err, os.ErrExist) {
 		return nil, err
 	}
@@ -62,10 +77,14 @@ func openQueue(scope string) (*os.Root, error) {
 	if err != nil || !info.IsDir() || info.Mode().Perm()&0077 != 0 {
 		return nil, errors.New("Subagents job directory must be a private directory")
 	}
-	return parent.OpenRoot(jobDirectory)
+	queue, err = parent.OpenRoot(jobDirectory)
+	if err != nil {
+		return nil, err
+	}
+	return &jobQueue{Root: queue, parent: parent, scope: resolved}, nil
 }
 
-func queueLock(root *os.Root, name string, nonblocking bool) (*os.File, error) {
+func queueLock(root *jobQueue, name string, nonblocking bool) (*os.File, error) {
 	lock, err := root.OpenFile(name, os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW, 0600)
 	if err != nil {
 		return nil, err
@@ -93,7 +112,7 @@ func queueLock(root *os.Root, name string, nonblocking bool) (*os.File, error) {
 	return lock, nil
 }
 
-func saveJob(root *os.Root, job workflowJob) error {
+func saveJob(root *jobQueue, job workflowJob) error {
 	if job.CompletedAt == 0 {
 		switch job.Status {
 		case "succeeded", "failed", "canceled", "interrupted":
@@ -121,7 +140,7 @@ func saveJob(root *os.Root, job workflowJob) error {
 	return nil
 }
 
-func loadJob(root *os.Root, id string) (workflowJob, error) {
+func loadJob(root *jobQueue, id string) (workflowJob, error) {
 	var job workflowJob
 	if !validJobID.MatchString(id) {
 		return job, errors.New("invalid workflow job ID")
@@ -142,7 +161,7 @@ func loadJob(root *os.Root, id string) (workflowJob, error) {
 	return job, nil
 }
 
-func jobIDs(root *os.Root) ([]string, error) {
+func jobIDs(root *jobQueue) ([]string, error) {
 	entries, err := fs.ReadDir(root.FS(), ".")
 	if err != nil {
 		return nil, err
@@ -321,7 +340,7 @@ func workQueue(ctx context.Context, scope string) error {
 			return err
 		}
 		if job.ID != "" {
-			if err := executeJob(ctx, scope, root, job); err != nil {
+			if err := executeJob(ctx, root, job); err != nil {
 				return err
 			}
 			continue
@@ -334,7 +353,7 @@ func workQueue(ctx context.Context, scope string) error {
 	return nil
 }
 
-func claimJob(root *os.Root) (workflowJob, error) {
+func claimJob(root *jobQueue) (workflowJob, error) {
 	lock, err := queueLock(root, "queue.lock", false)
 	if err != nil {
 		return workflowJob{}, err
@@ -370,7 +389,7 @@ func claimJob(root *os.Root) (workflowJob, error) {
 	return next, saveJob(root, next)
 }
 
-func executeJob(ctx context.Context, scope string, root *os.Root, job workflowJob) error {
+func executeJob(ctx context.Context, root *jobQueue, job workflowJob) error {
 	jobCtx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
 	done := make(chan struct{})
@@ -391,7 +410,7 @@ func executeJob(ctx context.Context, scope string, root *os.Root, job workflowJo
 		}
 	}()
 	job.Args.Background = false
-	result, runErr := runBackgroundWorkflow(jobCtx, scope, root, job)
+	result, runErr := runBackgroundWorkflow(jobCtx, root, job)
 	cancel()
 	<-done
 
@@ -418,20 +437,15 @@ func executeJob(ctx context.Context, scope string, root *os.Root, job workflowJo
 }
 
 // A status snapshot is optional and must never affect workflow execution.
-func publishJobStatus(queue *os.Root, host toolHost) {
-	scope := filepath.Dir(queue.Name())
+func publishJobStatus(queue *jobQueue, host toolHost) {
 	if !validStatusSession.MatchString(host.SessionID) {
 		return
 	}
 	relative := filepath.Join("extension-status", extensionID, host.SessionID+".json")
-	if host.StatusPath != filepath.Join(scope, relative) {
+	if host.StatusPath != filepath.Join(queue.scope, relative) {
 		return
 	}
-	parent, err := os.OpenRoot(scope)
-	if err != nil {
-		return
-	}
-	defer parent.Close()
+	parent := queue.parent
 	if err := parent.MkdirAll(filepath.Dir(relative), 0700); err != nil {
 		return
 	}
@@ -491,7 +505,7 @@ func publishJobStatus(queue *os.Root, host toolHost) {
 	}
 	writeSnapshot(parent, relative, data)
 	taskPath := strings.TrimSuffix(relative, ".json") + ".tasks.json"
-	if host.TaskPath != filepath.Join(scope, taskPath) {
+	if host.TaskPath != filepath.Join(queue.scope, taskPath) {
 		return
 	}
 	var body bytes.Buffer
@@ -538,8 +552,8 @@ func writeSnapshot(parent *os.Root, path string, data []byte) {
 
 var validStatusSession = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$`)
 
-func runBackgroundWorkflow(ctx context.Context, scope string, queue *os.Root, job workflowJob) (string, error) {
-	cfg, err := readConfig(scope, job.Host)
+func runBackgroundWorkflow(ctx context.Context, queue *jobQueue, job workflowJob) (string, error) {
+	cfg, err := readConfig(queue.scope, job.Host)
 	if err != nil {
 		return "", err
 	}
@@ -561,7 +575,9 @@ func runBackgroundWorkflow(ctx context.Context, scope string, queue *os.Root, jo
 		return "", err
 	}
 	defer transcripts.Close()
-	return cfg.workflow(ctx, scope, workspace, profiles, job.Args, transcripts.Name(), job.ResumeID)
+	// Root.Name on Go 1.25 can return just the relative OpenRoot argument.
+	sessionDir := filepath.Join(queue.scope, jobDirectory, relative)
+	return cfg.workflow(ctx, queue.scope, workspace, profiles, job.Args, sessionDir, job.ResumeID)
 }
 
 func readJobTranscript(scope, owner, id string, step int) (string, error) {
@@ -602,7 +618,7 @@ func readJobTranscript(scope, owner, id string, step int) (string, error) {
 	return strings.ToValidUTF8(string(data), ""), err
 }
 
-func transcriptPath(root *os.Root, id string, step int) (string, error) {
+func transcriptPath(root *jobQueue, id string, step int) (string, error) {
 	directory := filepath.Join("transcripts", id, fmt.Sprint(step))
 	entries, err := fs.ReadDir(root.FS(), directory)
 	if err != nil {
@@ -677,7 +693,7 @@ func resumeJob(scope, owner string, args toolArgs) (string, error) {
 	return fmt.Sprintf("Queued continuation %s from workflow %s step %d.", id, original.ID, step), nil
 }
 
-func copyTranscript(root *os.Root, source, destination string) error {
+func copyTranscript(root *jobQueue, source, destination string) error {
 	in, err := root.OpenFile(source, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if err != nil {
 		return err

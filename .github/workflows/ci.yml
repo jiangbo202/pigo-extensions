@@ -21,6 +21,17 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-go@v5
         with:
+          go-version-file: subagents/go.mod
+          cache-dependency-path: subagents/go.sum
+      - name: Check Subagents with the release toolchain
+        working-directory: subagents
+        run: |
+          files="$(gofmt -l .)"
+          if [ -n "$files" ]; then printf '%s\n' "$files"; exit 1; fi
+          go vet ./...
+          go test -race ./...
+      - uses: actions/setup-go@v5
+        with:
           go-version-file: pigo-core/go.mod
           cache-dependency-path: pigo-core/go.sum
       - name: Check Web Access
@@ -32,13 +43,6 @@ jobs:
           go test -race ./...
       - name: Check MCP Adapter
         working-directory: mcp-adapter
-        run: |
-          files="$(gofmt -l .)"
-          if [ -n "$files" ]; then printf '%s\n' "$files"; exit 1; fi
-          go vet ./...
-          go test -race ./...
-      - name: Check Subagents
-        working-directory: subagents
         run: |
           files="$(gofmt -l .)"
           if [ -n "$files" ]; then printf '%s\n' "$files"; exit 1; fi

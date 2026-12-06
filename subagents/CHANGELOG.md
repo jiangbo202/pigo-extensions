@@ -11,6 +11,7 @@
 - Publish foreground step progress events and session-scoped background task rows and completion notices.
 - Deliver background completions once to the originating interactive conversation with a short result preview. By default, the notice enters the next model turn of an active run or starts a follow-up when the parent is idle.
 - Run foreground and background child sessions through Pigo RPC on compatible hosts.
+- Resolve queue status and child session paths correctly with the Go 1.25 release toolchain.
 
 ## Earlier unpublished prototypes
 

@@ -14,7 +14,17 @@ func workflowFixture(t *testing.T) (configuration, string, toolArgs) {
 	t.Helper()
 	scope, workspace, child := t.TempDir(), t.TempDir(), t.TempDir()
 	pigo := filepath.Join(child, "pigo")
-	script := "#!/bin/sh\n/bin/cat scout-input.txt\n"
+	script := `#!/bin/sh
+while [ "$#" -gt 0 ]; do
+    if [ "$1" = "--session-dir" ]; then
+        case "$2" in /*) ;; *) exit 1 ;; esac
+        /bin/mkdir -p "$2" && /bin/cat scout-input.txt > "$2/child-input.txt" || exit 1
+        shift
+    fi
+    shift
+done
+/bin/cat scout-input.txt
+`
 	if err := os.WriteFile(pigo, []byte(script), 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +89,8 @@ func TestWorkflowJobLifecycleAndSessionScope(t *testing.T) {
 	if err := os.Symlink(scope, workerScope); err != nil {
 		t.Fatal(err)
 	}
-	host := toolHost{SessionID: "parent", StatusPath: filepath.Join(scope, "extension-status", "subagents", "parent.json")}
+	statusDir := filepath.Join(scope, "extension-status", "subagents")
+	host := toolHost{SessionID: "parent", StatusPath: filepath.Join(statusDir, "parent.json"), TaskPath: filepath.Join(statusDir, "parent.tasks.json")}
 	args.Background = true
 	args.Label = "labeled chain"
 	receipt, err := run(t.Context(), scope, "workflow", args, host)
@@ -106,6 +117,15 @@ func TestWorkflowJobLifecycleAndSessionScope(t *testing.T) {
 	data, err := os.ReadFile(host.StatusPath)
 	if err != nil || string(data) != `{"queued":0,"running":0,"finished":1}` {
 		t.Fatalf("unexpected host snapshot: %s %v", data, err)
+	}
+	tasks, err := os.ReadFile(host.TaskPath)
+	if err != nil || !strings.Contains(string(tasks), `"state":"succeeded"`) {
+		t.Fatalf("unexpected task snapshot: %s %v", tasks, err)
+	}
+	inputPath := filepath.Join(scope, jobDirectory, "transcripts", id, "2", "child-input.txt")
+	input, err := os.ReadFile(inputPath)
+	if err != nil || !strings.Contains(string(input), "second check") {
+		t.Fatalf("child did not receive the absolute transcript directory: %s %v", input, err)
 	}
 	if _, _, err := inspectJob(scope, "parent", "delete", id); err != nil {
 		t.Fatal(err)
