@@ -1,0 +1,178 @@
+{
+  "id": "subagents",
+  "version": "1.1.0",
+  "protocolMin": 1,
+  "protocolMax": 1,
+  "entry": "scout",
+  "tools": [
+    {
+      "name": "delegate",
+      "description": "Delegate one read-only source question to a named agent and return its summary and numbered excerpt.",
+      "permission": "read",
+      "fields": [
+        {
+          "name": "agent",
+          "description": "Role name such as scout, reviewer, oracle, or a configured profile. Use list_agents to discover names.",
+          "type": "string",
+          "required": true,
+          "max": 32
+        },
+        {
+          "name": "path",
+          "description": "Existing workspace-relative text file to inspect.",
+          "type": "string",
+          "required": true,
+          "max": 4096
+        },
+        {
+          "name": "task",
+          "description": "Focused question for the Scout about this file.",
+          "type": "string",
+          "required": true,
+          "max": 4000
+        },
+        {
+          "name": "start_line",
+          "description": "Optional first source line, defaults to 1.",
+          "type": "integer",
+          "max": 1000000
+        },
+        {
+          "name": "end_line",
+          "description": "Optional last source line, inclusive.",
+          "type": "integer",
+          "max": 1000000
+        }
+      ]
+    },
+    {
+      "name": "list_paths",
+      "description": "Find workspace-relative file paths in the workspace configured for Scout.",
+      "permission": "read",
+      "fields": [
+        {
+          "name": "query",
+          "description": "Optional case-insensitive substring in the relative path.",
+          "type": "string",
+          "max": 256
+        }
+      ]
+    },
+    {
+      "name": "list_agents",
+      "description": "List read-only subagent profiles and per-role model overrides.",
+      "permission": "read",
+      "fields": []
+    },
+    {
+      "name": "list_workflows",
+      "description": "List user-configured Subagents workflow presets by name, description, mode, and step count.",
+      "permission": "read",
+      "fields": []
+    },
+    {
+      "name": "workflow",
+      "description": "Run a single task or two to four tasks in parallel, in a chain, or in a dependency graph. Queue a background job when requested.",
+      "permission": "read",
+      "fields": [
+        {
+          "name": "preset",
+          "description": "Name of a preset from list_workflows. Omit mode and tasks_json when using it.",
+          "type": "string",
+          "max": 32
+        },
+        {
+          "name": "task",
+          "description": "Optional input supplied to every step of the selected preset.",
+          "type": "string",
+          "max": 4000
+        },
+        {
+          "name": "mode",
+          "description": "single, parallel, chain, or dag.",
+          "type": "string",
+          "max": 8
+        },
+        {
+          "name": "tasks_json",
+          "description": "JSON array of tasks with agent, task, and files (objects with path and optional start_line/end_line). In dag mode include a unique id and optional depends_on array of earlier task IDs. Any task can include output_schema (JSON Schema) and acceptance (literal require/reject arrays).",
+          "type": "string",
+          "max": 32000
+        },
+        {
+          "name": "background",
+          "description": "Queue this workflow for a separately running Subagents worker.",
+          "type": "boolean"
+        },
+        {
+          "name": "label",
+          "description": "Optional short label for a background workflow.",
+          "type": "string",
+          "max": 128
+        }
+      ]
+    },
+    {
+      "name": "jobs",
+      "description": "List, inspect, wait for, or read transcripts for the current session's background workflows.",
+      "permission": "read",
+      "fields": [
+        {
+          "name": "action",
+          "description": "list, status, wait, or transcript.",
+          "type": "string",
+          "max": 12,
+          "required": true
+        },
+        {
+          "name": "id",
+          "description": "Workflow job ID. Required except for list.",
+          "type": "string",
+          "max": 26
+        },
+        {
+          "name": "step",
+          "description": "Workflow step number for transcript. Defaults to 1.",
+          "type": "integer",
+          "max": 4
+        }
+      ]
+    },
+    {
+      "name": "job_control",
+      "description": "Stop, delete, or retry a background workflow, or resume one of its children in this session after the user asks.",
+      "permission": "write",
+      "fields": [
+        {
+          "name": "action",
+          "description": "stop, delete, resume, or retry.",
+          "type": "string",
+          "max": 6,
+          "required": true
+        },
+        {
+          "name": "id",
+          "description": "Workflow job ID.",
+          "type": "string",
+          "max": 26,
+          "required": true
+        },
+        {
+          "name": "step",
+          "description": "Retained workflow step number for resume. Defaults to 1.",
+          "type": "integer",
+          "max": 4
+        },
+        {
+          "name": "task",
+          "description": "Required follow-up task when resuming a completed child.",
+          "type": "string",
+          "max": 4000
+        }
+      ]
+    }
+  ],
+  "hostContext": true,
+  "taskInspector": true,
+  "taskMessages": true
+}

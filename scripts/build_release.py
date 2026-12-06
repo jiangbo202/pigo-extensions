@@ -19,6 +19,7 @@ GO_TARGETS = ("darwin_amd64", "darwin_arm64", "linux_amd64", "linux_arm64")
 GO_ENTRIES = {
     "web-access": "extensions/web-access/search",
     "mcp-adapter": "extensions/mcp-adapter/mcp",
+    "subagents": "extensions/subagents/scout",
 }
 
 

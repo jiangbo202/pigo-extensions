@@ -1,0 +1,13 @@
+{
+  "id": "subagents",
+  "version": "1.1.0",
+  "files": {
+    "CHANGELOG.md": "d674ed8cf76973c36c624e68a44578c55edcc490f3b06a678e1881441ca27244",
+    "COMPATIBILITY.md": "ea1d19a12dcadcb9bd29fadbbb6acaaf7cda74232075968eb1e90af98239f8b2",
+    "LICENSE": "b9274dd01d69f9ca6b98baf417add9009a4698a579de23b9078777799e945726",
+    "README.md": "6c1de49311a6d66fe190bedc894f19cc520e33202edf8643c432ed9e42a45a0a",
+    "THIRD_PARTY_NOTICES.md": "d29c82b9d00804575c4472777ed5a6bf42fc2f72bd2e7c0487fac4be7709a787",
+    "extensions/subagents/extension.json": "62cb0c3caf47383940df18c6dce011951dd78eeb3c3fb6caa9241c9ab595d324",
+    "licenses/jsonschema-LICENSE": "c8858a5a76440bbca484e134cf7df46385d090dd18b2c58e650f939258802e5b"
+  }
+}
