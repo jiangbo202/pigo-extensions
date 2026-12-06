@@ -9,16 +9,16 @@
 ```sh
 scratch="$(mktemp -d)"
 pigo_bin="$(cd ../pigo && pwd)/pigo"
-python3 scripts/build_release.py pigo-memory-v0.3.1 "$scratch/assets"
+python3 scripts/build_release.py pigo-memory-v1.0.0 "$scratch/assets"
 mkdir "$scratch/package"
-tar -xzf "$scratch/assets/pigo-memory_0.3.1_$(go env GOHOSTOS)_$(go env GOHOSTARCH).tar.gz" -C "$scratch/package"
+tar -xzf "$scratch/assets/pigo-memory_1.0.0_$(go env GOHOSTOS)_$(go env GOHOSTARCH).tar.gz" -C "$scratch/package"
 "$pigo_bin" package install "$scratch/package"
 "$pigo_bin" package list
 ```
 
 上述命令适用于与 `go env` 的宿主平台一致的 Pigo。为其他架构构建或安装时，选择对应的 `darwin` 或 `linux` 归档。
 
-安装默认启用该版本。若想先安装，给安装命令加 `--enable=false`，以后用 `pigo package enable pigo-memory@0.3.1` 启用。
+安装默认启用该版本。若想先安装，给安装命令加 `--enable=false`，以后用 `pigo package enable pigo-memory@1.0.0` 启用。
 
 ## 使用
 

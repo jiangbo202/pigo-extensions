@@ -1,10 +1,10 @@
 {
   "id": "pigo-memory",
-  "version": "0.3.1",
+  "version": "1.0.0",
   "files": {
     "LICENSE": "b9274dd01d69f9ca6b98baf417add9009a4698a579de23b9078777799e945726",
-    "extensions/pigo-memory/extension.json": "ba8e0440c380ea4116509fc7ca363b51a88e05d49768fa2173761cfb7a0e2d7e",
-    "README.md": "4ff8b482e6fdb4e7743407c1a4bb9749da5cc995bc96c56ec177662bb1ad0f86",
-    "CHANGELOG.md": "2d649936a1c7659bd8271feeabe0de19a69f9a5d4c742cfdb57aad6e7d46a1c7"
+    "extensions/pigo-memory/extension.json": "e02730b94e66136ecbcd236f3f36193f9252526e9f616f055a53c5ca727f5ac9",
+    "README.md": "2faebed6e0a6215a64749503e0f2c476cd6f35d70a77202a69a362b3468182d3",
+    "CHANGELOG.md": "596454f82196562f505c6ee8c80ce2bf0b0eadfb199454d2781389c7a6ac0cce"
   }
 }

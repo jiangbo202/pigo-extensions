@@ -1,6 +1,6 @@
 {
   "id": "pigo-memory",
-  "version": "0.3.1",
+  "version": "1.0.0",
   "protocolMin": 1,
   "protocolMax": 1,
   "hostContext": true,
