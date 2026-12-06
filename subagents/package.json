@@ -1,13 +1,13 @@
 {
   "id": "subagents",
-  "version": "1.1.0",
+  "version": "1.0.0",
   "files": {
-    "CHANGELOG.md": "d674ed8cf76973c36c624e68a44578c55edcc490f3b06a678e1881441ca27244",
-    "COMPATIBILITY.md": "ea1d19a12dcadcb9bd29fadbbb6acaaf7cda74232075968eb1e90af98239f8b2",
+    "CHANGELOG.md": "3d070dbcc92866c965a0d1891e26580c70b733800154579796a36e50e28c7d5e",
+    "COMPATIBILITY.md": "01d1f3619cdc7d5578bae6d170e72334331a04b53aab83a831739bc08363e8bc",
     "LICENSE": "b9274dd01d69f9ca6b98baf417add9009a4698a579de23b9078777799e945726",
-    "README.md": "6c1de49311a6d66fe190bedc894f19cc520e33202edf8643c432ed9e42a45a0a",
+    "README.md": "07328d25b66ca82e1b9bf0af884babf06c19d3123d7071e2c0fbde7ed32f8831",
     "THIRD_PARTY_NOTICES.md": "d29c82b9d00804575c4472777ed5a6bf42fc2f72bd2e7c0487fac4be7709a787",
-    "extensions/subagents/extension.json": "62cb0c3caf47383940df18c6dce011951dd78eeb3c3fb6caa9241c9ab595d324",
+    "extensions/subagents/extension.json": "bcf6d32018309907c84ed85f7b256d8c3d16d8d2ccfead15f7221279fc4906c4",
     "licenses/jsonschema-LICENSE": "c8858a5a76440bbca484e134cf7df46385d090dd18b2c58e650f939258802e5b"
   }
 }

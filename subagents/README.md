@@ -4,19 +4,19 @@ Subagents is an optional Pigo package for read-only delegation and workflows. It
 
 ## Install
 
-Use a Pigo binary that supports platform-specific extension packages and a model that supports tool calls. Use the current Pigo build for child RPC, task inspection, and interactive completion delivery. Version 1.1.0 is a release candidate. Once the corresponding GitHub Release is available, install with the following command.
+Use a Pigo binary that supports platform-specific extension packages and a model that supports tool calls. Use the current Pigo build for child RPC, task inspection, and interactive completion delivery. Version 1.0.0 is a release candidate. Once the corresponding GitHub Release is available, install with the following command.
 
 ```sh
-pigo package install github:jiangbo202/pigo-extensions/subagents@1.1.0
+pigo package install github:jiangbo202/pigo-extensions/subagents@1.0.0
 ```
 
 For a local build, run these commands from the `pigo-extensions` repository. The example uses macOS ARM64. Select the archive that matches your Pigo executable.
 
 ```sh
 stage=$(mktemp -d)
-python3 scripts/build_release.py subagents-v1.1.0 "$stage/assets"
+python3 scripts/build_release.py subagents-v1.0.0 "$stage/assets"
 mkdir "$stage/package"
-tar -xzf "$stage/assets/subagents_1.1.0_darwin_arm64.tar.gz" -C "$stage/package"
+tar -xzf "$stage/assets/subagents_1.0.0_darwin_arm64.tar.gz" -C "$stage/package"
 ../pigo/pigo package install "$stage/package"
 ```
 
@@ -65,7 +65,7 @@ Save reusable workflows in the `workflows` object of `subagents.json`. Each name
 For longer workflows, run the worker from a separate terminal using the same user agent directory as the parent. Here is the command for the default directory.
 
 ```sh
-"$HOME/.pigo/agent/packages/subagents/1.1.0/extensions/subagents/scout" worker "$HOME/.pigo/agent"
+"$HOME/.pigo/agent/packages/subagents/1.0.0/extensions/subagents/scout" worker "$HOME/.pigo/agent"
 ```
 
 Set `background: true` on the workflow tool to queue it. An optional `label` appears in the job list. The worker runs one queued workflow at a time, with a two-minute deadline per workflow, and stores its result under `subagents-jobs/`. Background tasks read their configured workspace again when the worker starts them. Use `subagents__jobs` with `list`, `status`, `wait`, or `transcript`. For a transcript, provide the job ID and the one-based step number. Background steps save Pigo session records locally, and deleting a finished job removes its records. Use `subagents__job_control` with `stop` to cancel, or `delete` to remove a finished record, or `resume` with the job ID, a step and a new task to queue a follow-up from a successful child. Resume copies the source session into a new record and leaves the original transcript available. The host applies its write approval rules to these control actions. On a compatible Pigo build, the active session's queued, running, and finished counts appear beside the editor.

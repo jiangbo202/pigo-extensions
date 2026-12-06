@@ -2,7 +2,7 @@
 
 The reference is the [pi-subagents 0.90.0 release](https://github.com/nicobailon/pi-subagents/releases/tag/v0.90.0). Pigo Subagents is independently installed and uses Pigo's package format and tool namespace. The host integrations listed here require a compatible Pigo build.
 
-| Area | Pigo Subagents 1.1.0 behavior | Remaining parity work |
+| Area | Pigo Subagents 1.0.0 behavior | Remaining parity work |
 | --- | --- | --- |
 | Roles and profiles | Read-only Scout, Reviewer, Oracle and user-defined profiles with optional model overrides. | Writable Worker, research tools, per-role capability ceilings, agent lifecycle commands and composition. |
 | Foreground tasks | One-file delegation, multiple source excerpts per step, bounded parallel jobs, sequential chains, dependency graphs, reusable workflow presets, JSON Schema output and literal acceptance checks. | Pi-compatible scripted workflows, nested jobs and script-based acceptance gates. |

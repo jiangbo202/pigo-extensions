@@ -1,6 +1,6 @@
 # Subagents changelog
 
-## 1.1.0 (release candidate)
+## 1.0.0 (release candidate)
 
 - Add read-only Reviewer and Oracle, configurable roles, and per-role model overrides.
 - Add bounded parallel, sequential, and dependency-based workflows with multiple numbered source excerpts per step.
@@ -12,13 +12,10 @@
 - Deliver background completions once to the originating interactive conversation with a short result preview. By default, the notice enters the next model turn of an active run or starts a follow-up when the parent is idle.
 - Run foreground and background child sessions through Pigo RPC on compatible hosts.
 
-## 1.0.1 (release candidate)
+## Earlier unpublished prototypes
 
-- Run Scout as a standard JSONL extension using a separate Pigo subprocess.
+- Prototyped synchronous Scout delegation in process.
+- Moved Scout to a standard JSONL extension using a separate Pigo subprocess.
 - Configure the allowed workspace, Scout executable, model and isolated agent profile explicitly.
 - Find workspace paths and delegate questions about a bounded excerpt with real source line numbers.
 - Propagate host cancellation and package precompiled binaries for macOS and Linux.
-
-## 1.0.0 (unpublished prototype)
-
-- Prototyped synchronous Scout delegation using an in-process host capability.
