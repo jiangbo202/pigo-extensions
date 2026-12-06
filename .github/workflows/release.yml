@@ -43,6 +43,15 @@ jobs:
         if: startsWith(github.ref_name, 'subagents-v')
         working-directory: subagents
         run: go test ./...
+      - uses: actions/setup-go@v5
+        if: startsWith(github.ref_name, 'pigo-memory-v')
+        with:
+          go-version-file: pigo-memory/go.mod
+          cache: false
+      - name: Test Pigo Memory
+        if: startsWith(github.ref_name, 'pigo-memory-v')
+        working-directory: pigo-memory
+        run: go test ./...
       - name: Build release assets
         run: python3 scripts/build_release.py "$GITHUB_REF_NAME" "$RUNNER_TEMP/extension-release"
       - name: Publish release

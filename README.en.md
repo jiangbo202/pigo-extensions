@@ -10,6 +10,7 @@ Install, enable, and upgrade Pigo extension packages independently. Each package
 | Project Checks | Find project check commands, reproduce failures, and report results. | [Install and use](project-checks/README.md) · [Changelog](project-checks/CHANGELOG.md) |
 | MCP Adapter | Discover and call allowed MCP tools on demand. | [Install and use](mcp-adapter/README.md) · [Changelog](mcp-adapter/CHANGELOG.md) |
 | Subagents | Delegate read-only tasks and run parallel, sequential, and background workflows. | [Install and verify](subagents/README.md) · [Changelog](subagents/CHANGELOG.md) · [Pi compatibility](subagents/COMPATIBILITY.md) |
+| Pigo Memory | Save and retrieve project notes with sources. | [Build and use](pigo-memory/README.md) · [Changelog](pigo-memory/CHANGELOG.md) |
 
 ## Installing and managing packages
 
@@ -23,7 +24,7 @@ Run `pigo package list` to see installed versions or `pigo package disable ID` t
 
 Update the package's `package.json`, its executable `extension.json` if present, and its changelog when cutting a release. Keep its README installation examples current. Release each package on its own version schedule.
 
-The `files` object in `package.json` records SHA-256 digests for bundled files, including the package README and changelog. Refresh the digests when those files change. The build script requires Python 3.11 or later. Building Web Access, MCP Adapter, or Subagents also requires Go 1.25 or later. Use a new output directory.
+The `files` object in `package.json` records SHA-256 digests for bundled files, including the package README and changelog. Refresh the digests when those files change. The build script requires Python 3.11 or later. Building Go extensions also requires Go 1.25 or later. Use a new output directory.
 
 ```sh
 python3 scripts/build_release.py mcp-adapter-v1.0.0 dist/mcp-adapter-1.0.0
@@ -31,7 +32,7 @@ python3 scripts/build_release.py mcp-adapter-v1.0.0 dist/mcp-adapter-1.0.0
 bash scripts/smoke_packages.sh ../pigo/pigo
 ```
 
-For a local install, extract the archive matching the Pigo executable into an empty directory and pass that directory to `pigo package install`. Web Access, MCP Adapter, and Subagents use platform archives named `PACKAGE_VERSION_GOOS_GOARCH.tar.gz`. Project Checks uses a universal `PACKAGE_VERSION.tar.gz` archive.
+For a local install, extract the archive matching the Pigo executable into an empty directory and pass that directory to `pigo package install`. Executable extensions use platform archives named `PACKAGE_VERSION_GOOS_GOARCH.tar.gz`. Project Checks uses a universal `PACKAGE_VERSION.tar.gz` archive.
 
 Push a `PACKAGE-vVERSION` tag matching the package manifest. The release workflow creates a GitHub Release with the same name and attaches the archives and `SHA256SUMS`. [Pull request checks](.github/workflows/ci.yml) · [Release workflow](.github/workflows/release.yml) · [Pigo extension development guide](https://github.com/jiangbo202/pigo/blob/main/docs/extensions.md)
 

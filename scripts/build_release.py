@@ -20,6 +20,7 @@ GO_ENTRIES = {
     "web-access": "extensions/web-access/search",
     "mcp-adapter": "extensions/mcp-adapter/mcp",
     "subagents": "extensions/subagents/scout",
+    "pigo-memory": "extensions/pigo-memory/memory",
 }
 
 

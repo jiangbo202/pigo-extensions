@@ -51,5 +51,12 @@ jobs:
       - name: Build Pigo
         working-directory: pigo-core
         run: go build -o "$RUNNER_TEMP/pigo" ./cmd/pigo
+      - name: Check Pigo Memory
+        working-directory: pigo-memory
+        run: |
+          files="$(gofmt -l .)"
+          if [ -n "$files" ]; then printf '%s\n' "$files"; exit 1; fi
+          go vet ./...
+          go test -race ./...
       - name: Build and install extension candidates
         run: bash scripts/smoke_packages.sh "$RUNNER_TEMP/pigo"

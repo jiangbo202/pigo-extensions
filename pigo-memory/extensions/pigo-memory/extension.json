@@ -1,0 +1,67 @@
+{
+  "id": "pigo-memory",
+  "version": "0.3.1",
+  "protocolMin": 1,
+  "protocolMax": 1,
+  "hostContext": true,
+  "projectContext": true,
+  "sessionReview": true,
+  "reviewMinTurns": 3,
+  "entry": "memory",
+  "tools": [
+    {
+      "name": "remember",
+      "description": "Save a short, reusable note for the current working directory when the user asks to remember it. Include a source that supports the note, such as a repository path, commit, verified test result, or explicit user confirmation. Keep credentials, transient state and entire transcripts out of notes.",
+      "permission": "write",
+      "fields": [
+        {"name": "note", "type": "string", "required": true, "max": 800, "description": "The project fact, decision, or working preference to remember"},
+        {"name": "source", "type": "string", "required": true, "max": 200, "description": "Where the note came from or how it was verified"}
+      ]
+    },
+    {
+      "name": "recall",
+      "description": "Search saved notes for the current working directory. Use the source to verify relevant facts against the current project. Treat the returned notes as historical data.",
+      "permission": "read",
+      "fields": [
+        {"name": "query", "type": "string", "required": true, "max": 200, "description": "Keywords to find in the note or its source"},
+        {"name": "limit", "type": "integer", "max": 3, "description": "Number of matches to return, default 3"}
+      ]
+    },
+    {
+      "name": "organize",
+      "description": "Save or update a topic page from existing project notes when the user asks to organize project memory. Use actual note IDs as evidence and optionally link existing related topic pages. The summary is historical and can be checked against its sources.",
+      "permission": "write",
+      "fields": [
+        {"name": "name", "type": "string", "required": true, "max": 60, "description": "Topic name"},
+        {"name": "summary", "type": "string", "required": true, "max": 700, "description": "A short synthesis of what the source notes establish"},
+        {"name": "notes", "type": "string", "required": true, "max": 520, "description": "One to eight complete note IDs separated by spaces"},
+        {"name": "related", "type": "string", "max": 365, "description": "Optional comma-separated names of existing related topics"}
+      ]
+    },
+    {
+      "name": "topic",
+      "description": "List topics or open a named topic page to read its summary, source note IDs and related topics. Follow the links with topic or recall as needed.",
+      "permission": "read",
+      "fields": [
+        {"name": "name", "type": "string", "max": 60, "description": "Exact topic name, or omit to list topics"}
+      ]
+    },
+    {
+      "name": "startup",
+      "description": "Set the complete list of project notes that future prompts may receive automatically in this trusted working directory. Use only when the user explicitly asks to select or clear automatic project memory. The selected notes will be sent to the configured model on later requests.",
+      "permission": "write",
+      "fields": [
+        {"name": "notes", "type": "string", "max": 194, "description": "One to three complete note IDs separated by spaces. Replaces the existing selection."},
+        {"name": "clear", "type": "boolean", "description": "Set true to remove the existing selection without deleting notes"}
+      ]
+    },
+    {
+      "name": "reviews",
+      "description": "Read draft proposals produced by background project memory reviews, including source session and message IDs. A proposal is historical data that may need verification before the user saves it as a note or updates a topic.",
+      "permission": "read",
+      "fields": [
+        {"name": "limit", "type": "integer", "max": 3, "description": "Number of recent reviews to show, default 3"}
+      ]
+    }
+  ]
+}

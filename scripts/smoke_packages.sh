@@ -11,16 +11,16 @@ cd -- "$(dirname -- "$0")/.."
 scratch="$(mktemp -d)"
 trap 'rm -rf -- "$scratch"' EXIT
 
-for package in project-checks web-access mcp-adapter subagents; do
+for package in project-checks web-access mcp-adapter subagents pigo-memory; do
   version="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["version"])' "$package/package.json")"
   assets="$scratch/$package-assets"
   python3 scripts/build_release.py "$package-v$version" "$assets"
   (cd "$assets" && shasum -a 256 -c SHA256SUMS)
 
-  asset="${package}_${version}.tar.gz"
-  if [ "$package" = web-access ] || [ "$package" = mcp-adapter ] || [ "$package" = subagents ]; then
-    asset="${package}_${version}_$(go env GOHOSTOS)_$(go env GOHOSTARCH).tar.gz"
-  fi
+  case "$package" in
+    project-checks) asset="${package}_${version}.tar.gz" ;;
+    *) asset="${package}_${version}_$(go env GOHOSTOS)_$(go env GOHOSTARCH).tar.gz" ;;
+  esac
   mkdir "$scratch/$package"
   tar -xzf "$assets/$asset" -C "$scratch/$package"
   "$pigo" --agent-dir "$scratch/agent" package install "$scratch/$package"
@@ -34,11 +34,13 @@ grep -Eq '^web-access@[^[:space:]]+[[:space:]]+active' <<<"$packages"
 grep -Eq '^mcp-adapter@[^[:space:]]+[[:space:]]+active' <<<"$packages"
 
 grep -Eq '^subagents@[^[:space:]]+[[:space:]]+active' <<<"$packages"
+grep -Eq '^pigo-memory@[^[:space:]]+[[:space:]]+active' <<<"$packages"
 
 resources="$("$pigo" --agent-dir "$scratch/agent" --resources)"
 grep -Eq '^extensions[[:space:]]+web-access[[:space:]]' <<<"$resources"
 grep -Eq '^extensions[[:space:]]+mcp-adapter[[:space:]]' <<<"$resources"
 grep -Eq '^extensions[[:space:]]+subagents[[:space:]]' <<<"$resources"
+grep -Eq '^extensions[[:space:]]+pigo-memory[[:space:]]' <<<"$resources"
 grep -Eq '^skills[[:space:]]+project-checks[[:space:]]' <<<"$resources"
 grep -Eq '^templates[[:space:]]+project-check-report[[:space:]]' <<<"$resources"
 preview="$("$pigo" --agent-dir "$scratch/agent" --template project-check-report \
@@ -51,4 +53,6 @@ handshake="$(printf '%s\n' '{"id":1,"method":"initialize","params":{"protocol_ve
 python3 -c 'import json, sys; reply = json.load(sys.stdin); assert reply == {"id": 1, "result": {"protocol_version": 1, "extension_id": "web-access"}}, reply' <<<"$handshake"
 python3 scripts/smoke_mcp_adapter.py "$pigo" "$scratch/agent"
 python3 scripts/smoke_subagents.py "$pigo" "$scratch/agent"
+python3 scripts/smoke_memory.py "$pigo" "$scratch/agent"
+python3 scripts/smoke_review.py "$pigo" "$scratch/agent"
 echo "Verified Pigo package installation, resources, template rendering, and extension handshake."
