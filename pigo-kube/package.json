@@ -1,0 +1,10 @@
+{
+  "id": "pigo-kube",
+  "version": "1.0.0",
+  "files": {
+    "LICENSE": "b9274dd01d69f9ca6b98baf417add9009a4698a579de23b9078777799e945726",
+    "extensions/pigo-kube/extension.json": "94824a7c357bd82fe177f48ce0458f54d14c18c62ab57be59b8f35d5365f7237",
+    "README.md": "d38ff87734674d87213ca6b2d3b6eb2cbf25623c0ae82fde6a7ce7c7bf2c6236",
+    "CHANGELOG.md": "0a1e97c9751d9668d819d53c2ee13671d14a3a3deb93efdce34c0b3022bd149b"
+  }
+}

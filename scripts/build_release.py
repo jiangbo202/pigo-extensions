@@ -22,6 +22,7 @@ GO_ENTRIES = {
     "subagents": "extensions/subagents/scout",
     "pigo-memory": "extensions/pigo-memory/memory",
     "pigo-compose": "extensions/pigo-compose/compose-inspect",
+    "pigo-kube": "extensions/pigo-kube/kube-inspect",
 }
 
 

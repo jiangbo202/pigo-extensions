@@ -11,7 +11,8 @@ Pigo 扩展包可以单独安装、启用和升级。每个包在自己的 `pack
 | MCP Adapter | 按需发现并调用已授权的 MCP 工具。 | [安装和使用](mcp-adapter/README.md) · [变更记录](mcp-adapter/CHANGELOG.md) |
 | Subagents | 委派只读任务，执行并行、串行和后台工作流。 | [安装和验证](subagents/README.md) · [变更记录](subagents/CHANGELOG.md) · [Pi 兼容性](subagents/COMPATIBILITY.md) |
 | Pigo Memory | 保存和按需查找带来源的项目笔记。 | [构建和使用](pigo-memory/README.md) · [变更记录](pigo-memory/CHANGELOG.md) |
-| Pigo Compose | 查看当前工作目录的 Compose 服务状态、脱敏日志并校验配置。 | [构建和使用](pigo-compose/README.md) · [变更记录](pigo-compose/CHANGELOG.md) |
+| Pigo Compose | 查看当前工作目录的 Compose 服务状态、脱敏日志、配置校验和服务联通证据。 | [构建和使用](pigo-compose/README.md) · [变更记录](pigo-compose/CHANGELOG.md) |
+| Pigo Kube | 排查 Kubernetes 发版、Flux 同步和 Collector span 转发。 | [构建和使用](pigo-kube/README.md) · [变更记录](pigo-kube/CHANGELOG.md) |
 
 ## 安装与管理
 

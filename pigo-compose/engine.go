@@ -79,8 +79,19 @@ type container struct {
 }
 
 type containerDetails struct {
-	Config struct{ Tty bool }
-	State  struct {
+	Config struct {
+		Tty          bool
+		ExposedPorts map[string]struct{}
+	}
+	HostConfig      struct{ NetworkMode string }
+	NetworkSettings struct {
+		Networks map[string]struct {
+			NetworkID string
+			Aliases   []string
+		}
+		Ports map[string][]struct{ HostPort string }
+	}
+	State struct {
 		Status   string
 		ExitCode int
 		Health   *struct{ Status string }

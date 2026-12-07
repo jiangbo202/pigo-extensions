@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -114,5 +115,58 @@ func TestValidateRejectsUnsafeReferencesBeforeStartingDocker(t *testing.T) {
 	}
 	if _, err := validateCompose(t.Context(), workspace, "../compose.yaml"); err == nil {
 		t.Fatal("validated a file outside the workspace")
+	}
+}
+
+func TestConnectivityPortEvidence(t *testing.T) {
+	var detail containerDetails
+	err := json.Unmarshal([]byte(`{"Config":{"ExposedPorts":{"5432/tcp":{}}},"NetworkSettings":{"Ports":{"5432/tcp":[{"HostPort":"15432"}]}}}`), &detail)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if output := portEvidence(detail); !strings.Contains(output, "5432/tcp → host:15432") {
+		t.Fatalf("unexpected port evidence: %s", output)
+	}
+}
+
+func TestConnectivityUsesNetworkIdentityAndWorkspace(t *testing.T) {
+	workspace, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	api, db, foreign := strings.Repeat("a", 64), strings.Repeat("b", 64), strings.Repeat("c", 64)
+	items, err := json.Marshal([]container{
+		{ID: api, Labels: map[string]string{workingDirLabel: workspace, projectLabel: "local", serviceLabel: "api"}},
+		{ID: db, Labels: map[string]string{workingDirLabel: workspace, projectLabel: "local", serviceLabel: "db"}},
+		{ID: foreign, Labels: map[string]string{workingDirLabel: t.TempDir(), projectLabel: "local", serviceLabel: "db"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ network, expected string }{
+		{"source", "Shared Docker networks (1/1 running pairs)"},
+		{"different", "No Docker network is shared"},
+	} {
+		docker := engine{client: &http.Client{Transport: transportFunc(func(req *http.Request) (*http.Response, error) {
+			if req.Method != http.MethodGet {
+				t.Fatalf("unexpected Docker method: %s", req.Method)
+			}
+			switch req.URL.Path {
+			case "/containers/json":
+				return fakeResponse(items), nil
+			case "/containers/" + api + "/json":
+				return fakeResponse([]byte(`{"State":{"Status":"running"},"NetworkSettings":{"Networks":{"local":{"NetworkID":"source"}}}}`)), nil
+			case "/containers/" + db + "/json":
+				wire := fmt.Sprintf(`{"State":{"Status":"running"},"NetworkSettings":{"Networks":{"local":{"NetworkID":%q,"Aliases":["db"]}}}}`, tc.network)
+				return fakeResponse([]byte(wire)), nil
+			default:
+				t.Fatalf("unexpected Docker request: %s", req.URL)
+				return nil, nil
+			}
+		})}}
+		output, err := docker.connectivity(t.Context(), workspace, "", "api", "db")
+		if err != nil || !strings.Contains(output, tc.expected) {
+			t.Fatalf("expected %q, got %q (%v)", tc.expected, output, err)
+		}
 	}
 }

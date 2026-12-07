@@ -48,7 +48,8 @@ def docker_cases(workspace, project, run_case):
     file.write_text(json.dumps({"services": {
         "api": {"image": "busybox:latest", "network_mode": "none",
                 "command": ["sh", "-c", f"echo 'database not ready'; echo 'password={SECRET}'; exit 7"]},
-        "db": {"image": "busybox:latest", "network_mode": "none", "command": ["sleep", "60"],
+        "frontend": {"image": "busybox:latest", "command": ["sleep", "180"]},
+        "db": {"image": "busybox:latest", "command": ["sleep", "180"], "expose": ["5432"],
                "healthcheck": {"test": ["CMD", "false"], "start_period": "30s", "interval": "1s"}},
     }}), encoding="utf-8")
     (workspace / "invalid model.yaml").write_text("services:\n  api:\n    image: busybox:latest\n    depends_on: [missing]\n")
@@ -68,6 +69,8 @@ def docker_cases(workspace, project, run_case):
         run_case("status", "status", {"project": project}, "ok", ["exit=7", "health=starting"], workspace)
         run_case("redacted logs", "logs", {"project": project, "service": "api", "tail": 5},
                  "ok", ["database not ready", "password=[redacted]"], workspace)
+        run_case("network evidence", "connectivity", {"project": project, "from": "frontend", "to": "db"},
+                 "ok", ["Shared Docker networks (1/1 running pairs)", "Target service alias present on 1/1 pairs", "5432/tcp"], workspace)
         run_case("valid model", "validate", {}, "ok", ["Compose configuration is valid"], workspace)
         run_case("invalid model", "validate", {"file": "invalid model.yaml"}, "failed", ["check service dependencies"], workspace)
     finally:
@@ -107,7 +110,7 @@ def main(pigo, agent):
             thread.join()
     print("Verified Pigo Compose tool registration and configuration validation through Pigo.")
     if os.environ.get("PIGO_COMPOSE_SMOKE_DOCKER") == "1":
-        print("Verified real Docker container exit status, dependency health, and redacted logs.")
+        print("Verified real Docker container exit status, dependency health, redacted logs, and network topology.")
 
 
 if __name__ == "__main__":

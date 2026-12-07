@@ -1,10 +1,10 @@
 {
   "id": "pigo-compose",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "files": {
     "LICENSE": "b9274dd01d69f9ca6b98baf417add9009a4698a579de23b9078777799e945726",
-    "extensions/pigo-compose/extension.json": "7df19e99bfd6476b4d60f6de04e4a5e872dddac04f620ef1a6500926080a462b",
-    "README.md": "322391c599160e37fec431d88eccd092e0e74e77ea643b2052871e9bf6eaca70",
-    "CHANGELOG.md": "1d39a8cda613c62f6d03fb1973483b95f8cabf38feffedcdc2ab931bac0c7543"
+    "extensions/pigo-compose/extension.json": "26ae74488e8f2b185f7a72e3b752f2e99f6c676ad441289aebb5bc7e9f8f0cca",
+    "README.md": "11def62927c5c57fd2a509620fe37ff825fe905884fab1c5ef778b5228bd5cba",
+    "CHANGELOG.md": "5aa20221b81b04d769e2d3313005dcf4cb0ae7c61e732434c61b9df54c44afef"
   }
 }

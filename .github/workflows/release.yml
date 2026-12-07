@@ -63,6 +63,15 @@ jobs:
         if: startsWith(github.ref_name, 'pigo-compose-v')
         working-directory: pigo-compose
         run: go test ./...
+      - uses: actions/setup-go@v5
+        if: startsWith(github.ref_name, 'pigo-kube-v')
+        with:
+          go-version-file: pigo-kube/go.mod
+          cache-dependency-path: pigo-kube/go.sum
+      - name: Test Pigo Kube
+        if: startsWith(github.ref_name, 'pigo-kube-v')
+        working-directory: pigo-kube
+        run: go test ./...
       - name: Build release assets
         run: python3 scripts/build_release.py "$GITHUB_REF_NAME" "$RUNNER_TEMP/extension-release"
       - name: Publish release

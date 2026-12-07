@@ -111,6 +111,18 @@ func (t composeTools) call(ctx context.Context, req request) (string, error) {
 			return "", errors.New("provide a valid service, an optional Compose project name, and a tail from 1 to 100")
 		}
 		return t.engine.logs(ctx, workspace, args.Project, args.Service, args.Tail)
+	case "connectivity":
+		var args struct {
+			Project string `json:"project"`
+			From    string `json:"from"`
+			To      string `json:"to"`
+		}
+		if json.Unmarshal(req.Params.Args, &args) != nil || !serviceName.MatchString(args.From) ||
+			!serviceName.MatchString(args.To) || args.From == args.To ||
+			(args.Project != "" && !projectName.MatchString(args.Project)) {
+			return "", errors.New("provide two distinct Compose service names and an optional project")
+		}
+		return t.engine.connectivity(ctx, workspace, args.Project, args.From, args.To)
 	case "validate":
 		var args struct {
 			File string `json:"file"`
