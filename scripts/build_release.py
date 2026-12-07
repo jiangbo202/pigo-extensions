@@ -21,6 +21,7 @@ GO_ENTRIES = {
     "mcp-adapter": "extensions/mcp-adapter/mcp",
     "subagents": "extensions/subagents/scout",
     "pigo-memory": "extensions/pigo-memory/memory",
+    "pigo-compose": "extensions/pigo-compose/compose-inspect",
 }
 
 
@@ -46,7 +47,7 @@ def write_archive(asset, directory, manifest, executable=None, entry=None):
             archive.add(directory / name, arcname=name, recursive=False)
 
 
-def build(tag, output):
+def check_tag(tag):
     match = TAG.fullmatch(tag)
     if not match or len(match[2]) > 48:
         raise ValueError("expected a tag in the form PACKAGE-vVERSION")
@@ -56,8 +57,9 @@ def build(tag, output):
     if manifest_path.resolve() != manifest_path or not manifest_path.is_file():
         raise ValueError(f"missing package manifest for {package_id}")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    if manifest.get("id") != package_id or manifest.get("version") != version:
-        raise ValueError("tag does not match the package ID and version")
+    expected = f"{manifest.get('id')}-v{manifest.get('version')}"
+    if tag != expected:
+        raise ValueError(f"tag {tag!r} does not match {manifest_path.relative_to(ROOT)} (expected {expected!r})")
     files = manifest["files"]
     if not files or len(files) > 512:
         raise ValueError("invalid number of package files")
@@ -70,6 +72,18 @@ def build(tag, output):
             raise ValueError(f"missing or nonregular package file {name!r}")
         if sha256(path) != digest.lower():
             raise ValueError(f"package checksum does not match {name!r}")
+
+    if entry := GO_ENTRIES.get(package_id):
+        extension_file = directory / Path(entry).with_name("extension.json")
+        extension = json.loads(extension_file.read_text(encoding="utf-8"))
+        if (extension.get("id") != package_id or extension.get("version") != version
+                or extension.get("entry") != Path(entry).name):
+            raise ValueError(f"{extension_file.relative_to(ROOT)} must match {tag!r} and entry {Path(entry).name!r}")
+    return package_id, version, directory, manifest
+
+
+def build(tag, output):
+    package_id, version, directory, manifest = check_tag(tag)
 
     if output.exists():
         raise FileExistsError(f"output directory already exists: {output}")
@@ -105,9 +119,16 @@ def build(tag, output):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("tag", help="extension release tag such as web-access-v1.0.0")
-    parser.add_argument("output", type=Path, help="new directory for the release assets")
+    parser.add_argument("output", nargs="?", type=Path, help="new directory for the release assets")
+    parser.add_argument("--check", action="store_true", help="validate the tag, manifests and checksums without building")
     args = parser.parse_args()
+    if args.check == (args.output is not None):
+        parser.error("provide either --check or an output directory")
     try:
-        build(args.tag, args.output)
+        if args.check:
+            check_tag(args.tag)
+            print(f"Validated {args.tag}")
+        else:
+            build(args.tag, args.output)
     except (OSError, ValueError, KeyError, TypeError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"build_release: {error}\n")

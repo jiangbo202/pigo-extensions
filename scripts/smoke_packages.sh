@@ -11,7 +11,7 @@ cd -- "$(dirname -- "$0")/.."
 scratch="$(mktemp -d)"
 trap 'rm -rf -- "$scratch"' EXIT
 
-for package in project-checks web-access mcp-adapter subagents pigo-memory; do
+for package in project-checks web-access mcp-adapter subagents pigo-memory pigo-compose; do
   version="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["version"])' "$package/package.json")"
   assets="$scratch/$package-assets"
   python3 scripts/build_release.py "$package-v$version" "$assets"
@@ -35,12 +35,14 @@ grep -Eq '^mcp-adapter@[^[:space:]]+[[:space:]]+active' <<<"$packages"
 
 grep -Eq '^subagents@[^[:space:]]+[[:space:]]+active' <<<"$packages"
 grep -Eq '^pigo-memory@[^[:space:]]+[[:space:]]+active' <<<"$packages"
+grep -Eq '^pigo-compose@[^[:space:]]+[[:space:]]+active' <<<"$packages"
 
 resources="$("$pigo" --agent-dir "$scratch/agent" --resources)"
 grep -Eq '^extensions[[:space:]]+web-access[[:space:]]' <<<"$resources"
 grep -Eq '^extensions[[:space:]]+mcp-adapter[[:space:]]' <<<"$resources"
 grep -Eq '^extensions[[:space:]]+subagents[[:space:]]' <<<"$resources"
 grep -Eq '^extensions[[:space:]]+pigo-memory[[:space:]]' <<<"$resources"
+grep -Eq '^extensions[[:space:]]+pigo-compose[[:space:]]' <<<"$resources"
 grep -Eq '^skills[[:space:]]+project-checks[[:space:]]' <<<"$resources"
 grep -Eq '^templates[[:space:]]+project-check-report[[:space:]]' <<<"$resources"
 preview="$("$pigo" --agent-dir "$scratch/agent" --template project-check-report \
@@ -55,4 +57,5 @@ python3 scripts/smoke_mcp_adapter.py "$pigo" "$scratch/agent"
 python3 scripts/smoke_subagents.py "$pigo" "$scratch/agent"
 python3 scripts/smoke_memory.py "$pigo" "$scratch/agent"
 python3 scripts/smoke_review.py "$pigo" "$scratch/agent"
+python3 scripts/smoke_compose.py "$pigo" "$scratch/agent"
 echo "Verified Pigo package installation, resources, template rendering, and extension handshake."

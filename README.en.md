@@ -11,6 +11,7 @@ Install, enable, and upgrade Pigo extension packages independently. Each package
 | MCP Adapter | Discover and call allowed MCP tools on demand. | [Install and use](mcp-adapter/README.md) · [Changelog](mcp-adapter/CHANGELOG.md) |
 | Subagents | Delegate read-only tasks and run parallel, sequential, and background workflows. | [Install and verify](subagents/README.md) · [Changelog](subagents/CHANGELOG.md) · [Pi compatibility](subagents/COMPATIBILITY.md) |
 | Pigo Memory | Save and retrieve project notes with sources. | [Build and use](pigo-memory/README.md) · [Changelog](pigo-memory/CHANGELOG.md) |
+| Pigo Compose | Inspect service status, fetch redacted logs, and validate local Compose configuration. | [Build and use (Chinese)](pigo-compose/README.md) · [Changelog (Chinese)](pigo-compose/CHANGELOG.md) |
 
 ## Installing and managing packages
 
@@ -27,6 +28,7 @@ Update the package's `package.json`, its executable `extension.json` if present,
 The `files` object in `package.json` records SHA-256 digests for bundled files, including the package README and changelog. Refresh the digests when those files change. The build script requires Python 3.11 or later. Building Go extensions also requires Go 1.25 or later. Use a new output directory.
 
 ```sh
+python3 scripts/build_release.py mcp-adapter-v1.0.0 --check
 python3 scripts/build_release.py mcp-adapter-v1.0.0 dist/mcp-adapter-1.0.0
 (cd dist/mcp-adapter-1.0.0 && shasum -a 256 -c SHA256SUMS)
 bash scripts/smoke_packages.sh ../pigo/pigo
@@ -35,5 +37,7 @@ bash scripts/smoke_packages.sh ../pigo/pigo
 For a local install, extract the archive matching the Pigo executable into an empty directory and pass that directory to `pigo package install`. Executable extensions use platform archives named `PACKAGE_VERSION_GOOS_GOARCH.tar.gz`. Project Checks uses a universal `PACKAGE_VERSION.tar.gz` archive.
 
 Push a `PACKAGE-vVERSION` tag matching the package manifest. The release workflow creates a GitHub Release with the same name and attaches the archives and `SHA256SUMS`. [Pull request checks](.github/workflows/ci.yml) · [Release workflow](.github/workflows/release.yml) · [Pigo extension development guide](https://github.com/jiangbo202/pigo/blob/main/docs/extensions.md)
+
+Run `--check` before tagging. It verifies the version and bundled file checksums, plus the extension manifest version and executable entry for Go packages. The release workflow runs the same check before compilation.
 
 This repository is licensed under the MIT License. [LICENSE](LICENSE)
