@@ -7,7 +7,9 @@ import (
 	"errors"
 	"io"
 	"os"
+	"os/signal"
 	"path/filepath"
+	"syscall"
 	"time"
 
 	"k8s.io/apimachinery/pkg/util/validation"
@@ -24,6 +26,7 @@ type request struct {
 		Args    json.RawMessage `json:"arguments"`
 		Host    struct {
 			StatusPath string `json:"status_path"`
+			Workspace  string `json:"workspace"`
 		} `json:"host"`
 	} `json:"params"`
 }
@@ -40,6 +43,12 @@ type result struct {
 }
 
 func main() {
+	if len(os.Args) == 3 && os.Args[1] == "preview-worker" {
+		ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer cancel()
+		runPreviewWorker(ctx, os.Args[2])
+		return
+	}
 	serve(os.Stdin, os.Stdout)
 }
 
@@ -83,14 +92,22 @@ type settings struct {
 	PrometheusURL string `json:"prometheus_url"`
 }
 
-func profileConfig(statusPath string) (settings, error) {
-	var config settings
+func agentDirectory(statusPath string) (string, error) {
 	idDir := filepath.Dir(statusPath)
 	statusDir := filepath.Dir(idDir)
 	if !filepath.IsAbs(statusPath) || filepath.Base(idDir) != extensionID || filepath.Base(statusDir) != "extension-status" {
-		return config, errors.New("install and enable Pigo Kube as a package so it can locate pigo-kube.json in the Pigo agent directory")
+		return "", errors.New("install and enable Pigo Kube as a package so it can locate the Pigo agent directory")
 	}
-	file, err := os.Open(filepath.Join(filepath.Dir(statusDir), "pigo-kube.json"))
+	return filepath.Dir(statusDir), nil
+}
+
+func profileConfig(statusPath string) (settings, error) {
+	var config settings
+	dir, err := agentDirectory(statusPath)
+	if err != nil {
+		return config, err
+	}
+	file, err := os.Open(filepath.Join(dir, "pigo-kube.json"))
 	if err != nil {
 		return config, errors.New("create pigo-kube.json in the Pigo agent directory with an absolute kubeconfig path, context and namespace")
 	}
@@ -109,6 +126,9 @@ func validName(name string) bool {
 }
 
 func call(ctx context.Context, req request) (string, error) {
+	if req.Params.Name == "preview" {
+		return previewCall(req)
+	}
 	var args struct {
 		Deployment    string `json:"deployment"`
 		Kustomization string `json:"kustomization"`

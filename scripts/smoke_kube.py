@@ -4,6 +4,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
+import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -203,6 +205,67 @@ def real_kind(kubeconfig, agent, run):
         subprocess.run(kubectl + ["delete", "namespace", namespace, "--wait=false"], check=True, timeout=20)
 
 
+def preview_kind(kind, root, agent, run):
+    docker = shutil.which("docker")
+    assert docker
+    image = "busybox:latest"
+    (agent / "pigo-kube-preview.json").write_text(json.dumps({
+        "workspace": str(root), "kind": str(kind), "docker": docker,
+        "node_image": os.environ.get("PIGO_KUBE_PREVIEW_NODE_IMAGE", "kindest/node:v1.35.0"),
+    }))
+    workload = {
+        "apiVersion": "apps/v1", "kind": "Deployment", "metadata": {"name": "preview-app", "namespace": "staging"},
+        "spec": {"selector": {"matchLabels": {"app": "preview-app"}},
+                 "template": {"metadata": {"labels": {"app": "preview-app"}},
+                              "spec": {"containers": [{"name": "app", "image": "unused:staging",
+                                                      "command": ["sleep", "300"]}]}}},
+    }
+    manifest = root / "preview fixture.yaml"
+    manifest.write_text(json.dumps(workload))
+
+    def start():
+        evidence = run("preview start", "preview", {"action": "start", "manifest": manifest.name, "image": image}, ["Job ID:"])
+        return re.search(r"Job ID: ([a-z2-7]{26})", evidence).group(1)
+
+    def wait(job, message=None):
+        deadline = time.monotonic() + 390
+        while time.monotonic() < deadline:
+            evidence = run("preview status", "preview", {"action": "status", "job": job}, [job])
+            state = evidence.splitlines()[0].rsplit(" · ", 1)[-1]
+            if state != "running" or (message and message in evidence):
+                return state, evidence
+            time.sleep(2)
+        raise AssertionError(f"Preview did not progress: {evidence}")
+
+    def clean(job):
+        name = "pigo-preview-" + job
+        for command in (["ps", "-aq", "--filter", f"label=io.x-k8s.kind.cluster={name}"],
+                        ["network", "ls", "--filter", f"name=^{name}$", "-q"]):
+            assert not subprocess.check_output([docker, "--host", "unix:///var/run/docker.sock", *command], text=True).strip(), name
+
+    job = start()
+    state, report = wait(job)
+    assert state == "succeeded" and "available=1" in report and "were removed" in report, report
+    clean(job)
+    workload["spec"]["template"]["spec"]["containers"][0]["readinessProbe"] = {
+        "exec": {"command": ["false"]}, "periodSeconds": 1,
+    }
+    workload["spec"]["progressDeadlineSeconds"] = 15
+    manifest.write_text(json.dumps(workload))
+    job = start()
+    state, report = wait(job)
+    assert state == "failed" and "Readiness probe failed" in report and "were removed" in report, report
+    clean(job)
+    job = start()
+    state, report = wait(job, "Waiting for the preview Deployment")
+    assert state == "running", report
+    run("preview cancel", "preview", {"action": "cancel", "job": job}, ["Cancellation requested"])
+    state, report = wait(job)
+    assert state == "canceled" and "were removed" in report, report
+    clean(job)
+    print("Verified real kind preview success, readiness failure evidence, and cancellation cleanup.")
+
+
 def main(pigo, agent):
     with tempfile.TemporaryDirectory(prefix="pigo-kube-smoke-") as tmp, ThreadingHTTPServer(("127.0.0.1", 0), Fixtures) as server:
         server.cases, server.results = {}, {}
@@ -229,6 +292,7 @@ def main(pigo, agent):
             result = server.results[prompt]
             assert result["status"] == "ok" and all(text in result["output"] for text in expected), result
             assert all(text not in result["output"] for text in (*rejected, SECRET, "kube-fixture-credential")), result
+            return result["output"]
 
         try:
             run("rollout evidence", "rollout", {"deployment": "collector"},
@@ -244,6 +308,8 @@ def main(pigo, agent):
             if os.environ.get("PIGO_KUBE_KIND_CONFIG"):
                 real_kind(Path(os.environ["PIGO_KUBE_KIND_CONFIG"]).resolve(), agent, run)
                 print("Verified image pull failure, crash logs and readiness failure against real Kubernetes.")
+            if os.environ.get("PIGO_KUBE_PREVIEW_KIND"):
+                preview_kind(Path(os.environ["PIGO_KUBE_PREVIEW_KIND"]).resolve(), root, agent, run)
         finally:
             server.shutdown()
             thread.join()

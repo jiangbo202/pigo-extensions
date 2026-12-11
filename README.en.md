@@ -12,7 +12,7 @@ Install, enable, and upgrade Pigo extension packages independently. Each package
 | Subagents | Delegate read-only tasks and run parallel, sequential, and background workflows. | [Install and verify](subagents/README.md) · [Changelog](subagents/CHANGELOG.md) · [Pi compatibility](subagents/COMPATIBILITY.md) |
 | Pigo Memory | Save and retrieve project notes with sources. | [Build and use](pigo-memory/README.md) · [Changelog](pigo-memory/CHANGELOG.md) |
 | Pigo Compose | Inspect local Compose status, bounded redacted logs, configuration, and network topology. | [Build and use](pigo-compose/README.md) · [Changelog](pigo-compose/CHANGELOG.md) |
-| Pigo Kube | Diagnose Kubernetes rollouts, Flux reconciliation, and Collector span forwarding. | [Build and use](pigo-kube/README.md) · [Changelog](pigo-kube/CHANGELOG.md) |
+| Pigo Kube | Diagnose Kubernetes rollouts, Flux reconciliation, and Collector span forwarding, or preview a rollout locally in kind. | [Build and use](pigo-kube/README.md) · [Changelog](pigo-kube/CHANGELOG.md) |
 
 ## Installing and managing packages
 

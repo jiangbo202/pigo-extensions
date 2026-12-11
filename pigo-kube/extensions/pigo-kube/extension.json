@@ -1,6 +1,6 @@
 {
   "id": "pigo-kube",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "protocolMin": 1,
   "protocolMax": 1,
   "hostContext": true,
@@ -50,6 +50,38 @@
           "max": 253,
           "description": "Exact Collector Deployment name",
           "required": true
+        }
+      ]
+    },
+    {
+      "name": "preview",
+      "description": "Manage a local Kubernetes preview in its own temporary kind cluster. Start only when the user explicitly requests preview; the workspace must be enabled in the Pigo profile. Start returns a job ID. Use status or cancel with that ID in the same workspace. This tool does not target an existing cluster.",
+      "permission": "bash",
+      "fields": [
+        {
+          "name": "action",
+          "type": "string",
+          "max": 16,
+          "description": "start, status, or cancel",
+          "required": true
+        },
+        {
+          "name": "manifest",
+          "type": "string",
+          "max": 4096,
+          "description": "For start, a workspace-relative YAML file with one Deployment and optional ClusterIP Services"
+        },
+        {
+          "name": "image",
+          "type": "string",
+          "max": 255,
+          "description": "For start, the exact local Docker image to use for the Deployment"
+        },
+        {
+          "name": "job",
+          "type": "string",
+          "max": 26,
+          "description": "For status or cancel, the job ID returned by start"
         }
       ]
     }

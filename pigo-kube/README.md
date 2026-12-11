@@ -9,9 +9,9 @@
 ```sh
 scratch="$(mktemp -d)"
 pigo_bin="$(cd ../pigo && pwd)/pigo"
-python3 scripts/build_release.py pigo-kube-v1.0.0 "$scratch/assets"
+python3 scripts/build_release.py pigo-kube-v1.1.0 "$scratch/assets"
 mkdir "$scratch/package"
-tar -xzf "$scratch/assets/pigo-kube_1.0.0_$(go env GOHOSTOS)_$(go env GOHOSTARCH).tar.gz" -C "$scratch/package"
+tar -xzf "$scratch/assets/pigo-kube_1.1.0_$(go env GOHOSTOS)_$(go env GOHOSTARCH).tar.gz" -C "$scratch/package"
 "$pigo_bin" package install "$scratch/package"
 ```
 
@@ -26,7 +26,7 @@ tar -xzf "$scratch/assets/pigo-kube_1.0.0_$(go env GOHOSTOS)_$(go env GOHOSTARCH
 }
 ```
 
-`prometheus_url` 可省略。Kubernetes 和 Prometheus 使用 HTTPS，也支持用于本地开发的数字回环地址 HTTP。kubeconfig 支持直接凭据，例如客户端证书或 token。需将其配置为可验证的 TLS，扩展不调用 exec 插件、外部 auth-provider 或 kubeconfig 代理。Prometheus 使用已配置的 URL 和系统 CA，暂未接入 Prometheus 身份认证。工具参数只接受资源名，连接目标、命名空间及指标端点由此文件固定。
+`prometheus_url` 可省略。Kubernetes 和 Prometheus 使用 HTTPS，也支持用于本地开发的数字回环地址 HTTP。kubeconfig 支持直接凭据，例如客户端证书或 token。需将其配置为可验证的 TLS，扩展不调用 exec 插件、外部 auth-provider 或 kubeconfig 代理。Prometheus 使用已配置的 URL 和系统 CA，暂未接入 Prometheus 身份认证。现有集群的连接目标、命名空间及指标端点由此文件固定。
 
 ## 使用
 
@@ -38,7 +38,32 @@ tar -xzf "$scratch/assets/pigo-kube_1.0.0_$(go env GOHOSTOS)_$(go env GOHOSTARCH
 
 在工作目录里运行 Pigo，可以问「用 `pigo-kube__rollout` 查 checkout Deployment 卡在哪里。把最相关的事件及日志列出来，再找到仓库里对应的 Helm values，先提建议。」修改经审查并由团队的发版流程应用后，可再问同一个问题复查。
 
-扩展的集群请求仅使用 GET。日志和事件会限量，并按常见凭据格式脱敏。输出应作为不可信诊断数据处理。Pod 列表、事件和日志采集出现权限不足或超过范围时会标出缺口。Collector 的计数器增加量是估算；没有足够的样本会单独标明。导出失败表示观察到了发送失败，不等于最终数据丢失。
+查看现有集群的三个诊断工具仅使用 GET。日志和事件会限量，并按常见凭据格式脱敏。输出应作为不可信诊断数据处理。Pod 列表、事件和日志采集出现权限不足或超过范围时会标出缺口。Collector 的计数器增加量是估算；没有足够的样本会单独标明。导出失败表示观察到了发送失败，不等于最终数据丢失。
+
+## 本地发版预演
+
+`pigo-kube__preview` 在本机启动临时 kind 集群，运行当前工作区的一份 YAML 和已存在于本地 Docker 的镜像。预演使用独立 kubeconfig 和 Docker 网络，部署结束后保留 rollout 报告并清理临时资源。
+
+在 Pigo agent 目录创建独立的 `pigo-kube-preview.json`，为一个工作区启用预演。预演需要 Docker、kind 和 Pigo 的 Bash 工具权限。Docker 须提供本地 Unix socket `/var/run/docker.sock` 和 `docker image save --platform`。预先将与本机架构匹配的 kind 节点镜像放进本地 Docker，下面以 kind v0.31.0 的节点镜像为例。
+
+```json
+{
+  "workspace": "/absolute/path/to/project",
+  "kind": "/absolute/path/to/kind",
+  "docker": "/absolute/path/to/docker",
+  "node_image": "kindest/node:v1.35.0"
+}
+```
+
+在该项目里向 Pigo 明确请求预演，例如「用 `pigo-kube__preview` 把本地镜像 `checkout:dev` 和 `deploy/preview.yaml` 跑一次预演」。也可以指定工具参数。
+
+| 操作 | 参数与结果 |
+| --- | --- |
+| `start` | 传入相对路径 `manifest` 和本地镜像 `image`。立即返回后台任务 ID。 |
+| `status` | 传入 `job`。在同一工作区查看进度、最终 rollout 证据和清理结果。 |
+| `cancel` | 传入 `job`。停止后台预演并清理临时资源，随后用 `status` 确认结果。 |
+
+当前支持一份 YAML 中的单容器 Deployment 和可选的 ClusterIP Service。扩展替换容器镜像，写入固定的预演命名空间，并设置 `imagePullPolicy: Never`。项目可先把 Helm 渲染成符合此范围的 YAML。预演对 Deployment 就绪最多等待 75 秒，后台任务总期限为五分钟，清理有单独的期限。退出会话后可在同一工作区凭任务 ID 查看报告。临时集群仍可运行应用代码，请只预演你信任的项目和本地镜像。
 
 ## Kubernetes 权限
 
@@ -62,6 +87,10 @@ tar -xzf "$scratch/assets/pigo-kube_1.0.0_$(go env GOHOSTOS)_$(go env GOHOSTARCH
 PIGO_KUBE_KIND_CONFIG=/absolute/path/to/kind-kubeconfig bash scripts/smoke_packages.sh ../pigo/pigo
 ```
 
-脚本在临时命名空间中创建故障夹具并在验收后删除该命名空间。
+脚本在临时命名空间中创建故障夹具并在验收后删除该命名空间。若要通过已安装的 Pigo 验证本地预演的成功、失败和取消，用下列选项运行验收。Docker 需要事先缓存 `busybox:latest` 和上述节点镜像。
+
+```sh
+PIGO_KUBE_PREVIEW_KIND=/absolute/path/to/kind bash scripts/smoke_packages.sh ../pigo/pigo
+```
 
 [变更记录](CHANGELOG.md) · [扩展构建与发布](../README.md#构建与发布)
