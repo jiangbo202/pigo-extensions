@@ -1,7 +1,10 @@
 name: Check extensions
 
 on:
+  push:
+    branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -9,6 +12,7 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -74,3 +78,19 @@ jobs:
           go test -race ./...
       - name: Build and install extension candidates
         run: bash scripts/smoke_packages.sh "$RUNNER_TEMP/pigo"
+
+  stable:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: subagents/go.mod
+          cache-dependency-path: '*/go.sum'
+      - name: Check all packages against the latest stable Pigo
+        run: |
+          bash scripts/fetch_pigo.sh "$RUNNER_TEMP/stable"
+          bash scripts/smoke_packages.sh "$RUNNER_TEMP/stable/pigo"

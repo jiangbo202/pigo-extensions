@@ -7,79 +7,91 @@ on:
 permissions:
   contents: read
 
+concurrency: extension-release-${{ github.ref_name }}
+
 jobs:
-  release:
+  linux:
     runs-on: ubuntu-24.04
-    permissions:
-      contents: write
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - name: Validate release tag and manifests
-        run: python3 scripts/build_release.py "$GITHUB_REF_NAME" --check
+        id: package
+        run: |
+          python3 scripts/build_release.py "$GITHUB_REF_NAME" --check
+          echo "id=${GITHUB_REF_NAME%%-v[0-9]*}" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-go@v5
-        if: startsWith(github.ref_name, 'web-access-v')
+        if: steps.package.outputs.id != 'project-checks'
         with:
-          go-version-file: web-access/go.mod
+          go-version-file: ${{ steps.package.outputs.id }}/go.mod
           cache: false
-      - name: Test web-access
-        if: startsWith(github.ref_name, 'web-access-v')
-        working-directory: web-access
-        run: go test ./...
-      - uses: actions/setup-go@v5
-        if: startsWith(github.ref_name, 'mcp-adapter-v')
+      - name: Test executable extension
+        if: steps.package.outputs.id != 'project-checks'
+        working-directory: ${{ steps.package.outputs.id }}
+        run: |
+          go vet ./...
+          go test -race ./...
+      - name: Build all targets and test the Linux package with stable Pigo
+        run: |
+          python3 scripts/build_release.py "$GITHUB_REF_NAME" "$RUNNER_TEMP/assets"
+          bash scripts/fetch_pigo.sh "$RUNNER_TEMP/stable"
+          bash scripts/smoke_release.sh "$GITHUB_REF_NAME" "$RUNNER_TEMP/assets" "$RUNNER_TEMP/stable/pigo"
+      - uses: actions/upload-artifact@v4
         with:
-          go-version-file: mcp-adapter/go.mod
-          cache: false
-      - name: Test MCP Adapter
-        if: startsWith(github.ref_name, 'mcp-adapter-v')
-        working-directory: mcp-adapter
-        run: go test ./...
-      - uses: actions/setup-go@v5
-        if: startsWith(github.ref_name, 'subagents-v')
+          name: extension-release
+          path: ${{ runner.temp }}/assets/
+          if-no-files-found: error
+
+  macos:
+    needs: linux
+    runs-on: macos-15
+    continue-on-error: true
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
         with:
-          go-version-file: subagents/go.mod
-          cache: false
-      - name: Test Subagents
-        if: startsWith(github.ref_name, 'subagents-v')
-        working-directory: subagents
-        run: go test ./...
-      - uses: actions/setup-go@v5
-        if: startsWith(github.ref_name, 'pigo-memory-v')
+          persist-credentials: false
+      - uses: actions/setup-python@v5
         with:
-          go-version-file: pigo-memory/go.mod
-          cache: false
-      - name: Test Pigo Memory
-        if: startsWith(github.ref_name, 'pigo-memory-v')
-        working-directory: pigo-memory
-        run: go test ./...
-      - uses: actions/setup-go@v5
-        if: startsWith(github.ref_name, 'pigo-compose-v')
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
         with:
-          go-version-file: pigo-compose/go.mod
-          cache-dependency-path: pigo-compose/go.sum
-      - name: Test Pigo Compose
-        if: startsWith(github.ref_name, 'pigo-compose-v')
-        working-directory: pigo-compose
-        run: go test ./...
-      - uses: actions/setup-go@v5
-        if: startsWith(github.ref_name, 'pigo-kube-v')
+          name: extension-release
+          path: ${{ runner.temp }}/assets
+      - name: Test the same release on Apple Silicon
+        run: |
+          bash scripts/fetch_pigo.sh "$RUNNER_TEMP/stable"
+          bash scripts/smoke_release.sh "$GITHUB_REF_NAME" "$RUNNER_TEMP/assets" "$RUNNER_TEMP/stable/pigo"
+
+  publish:
+    needs: linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
         with:
-          go-version-file: pigo-kube/go.mod
-          cache-dependency-path: pigo-kube/go.sum
-      - name: Test Pigo Kube
-        if: startsWith(github.ref_name, 'pigo-kube-v')
-        working-directory: pigo-kube
-        run: go test ./...
-      - name: Build release assets
-        run: python3 scripts/build_release.py "$GITHUB_REF_NAME" "$RUNNER_TEMP/extension-release"
-      - name: Publish release
+          name: extension-release
+          path: assets
+      - name: Publish and compare all downloaded assets
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          test "$(gh api "repos/$GH_REPO/commits/refs/tags/$tag" --jq .sha)" = "$GITHUB_SHA"
+          (cd assets && sha256sum --strict -c SHA256SUMS)
           options=()
-          case "$GITHUB_REF_NAME" in *-v[0-9]*.[0-9]*.[0-9]*-*) options+=(--prerelease) ;; esac
-          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" \
-            --notes "Pigo extension package for $GITHUB_REF_NAME." "${options[@]}" \
-            "$RUNNER_TEMP/extension-release/"*
+          case "$tag" in *-v[0-9]*.[0-9]*.[0-9]*-*) options+=(--prerelease) ;; esac
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --verify-tag --title "$tag" "${options[@]}" \
+              --notes "Pigo extension package for $tag. Verify your archive against SHA256SUMS before installation." assets/*
+          fi
+          test "$(gh release view "$tag" --json isDraft --jq .isDraft)" = false
+          gh release download "$tag" --dir downloaded
+          diff -qr assets downloaded
+          (cd downloaded && sha256sum --strict -c SHA256SUMS)

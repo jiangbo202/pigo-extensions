@@ -15,14 +15,7 @@ for package in project-checks web-access mcp-adapter subagents pigo-memory pigo-
   version="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["version"])' "$package/package.json")"
   assets="$scratch/$package-assets"
   python3 scripts/build_release.py "$package-v$version" "$assets"
-  (cd "$assets" && shasum -a 256 -c SHA256SUMS)
-
-  case "$package" in
-    project-checks) asset="${package}_${version}.tar.gz" ;;
-    *) asset="${package}_${version}_$(go env GOHOSTOS)_$(go env GOHOSTARCH).tar.gz" ;;
-  esac
-  mkdir "$scratch/$package"
-  tar -xzf "$assets/$asset" -C "$scratch/$package"
+  python3 scripts/verify_release.py "$package-v$version" "$assets" --extract "$scratch/$package"
   "$pigo" --agent-dir "$scratch/agent" package install "$scratch/$package"
 done
 

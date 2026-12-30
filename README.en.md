@@ -37,7 +37,11 @@ bash scripts/smoke_packages.sh ../pigo/pigo
 
 For a local install, extract the archive matching the Pigo executable into an empty directory and pass that directory to `pigo package install`. Executable extensions use platform archives named `PACKAGE_VERSION_GOOS_GOARCH.tar.gz`. Project Checks uses a universal `PACKAGE_VERSION.tar.gz` archive.
 
-Push a `PACKAGE-vVERSION` tag matching the package manifest. The release workflow creates a GitHub Release with the same name and attaches the archives and `SHA256SUMS`. [Pull request checks](.github/workflows/ci.yml) · [Release workflow](.github/workflows/release.yml) · [Pigo extension development guide](https://github.com/jiangbo202/pigo/blob/main/docs/extensions.md)
+Pushes to `main`, pull requests and manual [CI runs](.github/workflows/ci.yml) check all packages on Linux against both Pigo main and the latest stable Pigo. Executable extensions ship x86-64 and ARM64 archives for macOS and Linux. Project Checks uses a single universal archive.
+
+Push a `PACKAGE-vVERSION` tag matching the manifest. The [release workflow](.github/workflows/release.yml) checks the complete archive set, SHA-256 digests, bundled manifests, files and binary architectures. Linux installation with stable Pigo must pass before publication. The workflow uploads the archives and `SHA256SUMS`, downloads all assets and compares them byte for byte. The macOS installation check runs independently and cannot block publication. Reruns compare existing releases without replacing files.
+
+To test downloaded assets, check out the matching tag, place all archives and `SHA256SUMS` in a dedicated directory and run `bash scripts/smoke_release.sh PACKAGE-vVERSION /path/to/assets /path/to/pigo`. [Pigo extension development guide](https://github.com/jiangbo202/pigo/blob/main/docs/extensions.md)
 
 Run `--check` before tagging. It verifies the version and bundled file checksums, plus the extension manifest version and executable entry for Go packages. The release workflow runs the same check before compilation.
 

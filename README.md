@@ -37,7 +37,11 @@ bash scripts/smoke_packages.sh ../pigo/pigo
 
 本地安装时，先把与 Pigo 可执行文件平台匹配的归档解压到空目录，再将该目录传给 `pigo package install`。可执行扩展使用平台归档 `PACKAGE_VERSION_GOOS_GOARCH.tar.gz`，Project Checks 使用通用归档 `PACKAGE_VERSION.tar.gz`。
 
-推送与该包清单一致的 `PACKAGE-vVERSION` 标签，发布工作流会创建同名 GitHub Release 并上传归档和 `SHA256SUMS`。 [PR 验收](.github/workflows/ci.yml) · [发布工作流](.github/workflows/release.yml) · [Pigo 扩展开发指南](https://github.com/jiangbo202/pigo/blob/main/docs/extensions.md)
+推送到 `main`、提交 PR 或手动运行 [CI](.github/workflows/ci.yml) 时，Linux 会分别使用 Pigo 主分支和最新正式版检查全部扩展。可执行扩展为 macOS 和 Linux 分别生成 x86-64、ARM64 归档。Project Checks 使用单个通用归档。
+
+推送与清单一致的 `PACKAGE-vVERSION` 标签后，[发布工作流](.github/workflows/release.yml) 会验证完整的归档列表、SHA-256、包内清单、文件和可执行文件架构，并用 Pigo 最新正式版在 Linux 上安装验证。通过后自动发布归档和 `SHA256SUMS`，下载全部资产并逐字节比对。macOS 原生安装验证并行执行，排队或失败不会阻塞发布。重跑时只比对已有 Release，不覆盖文件。
+
+本地验收已下载的版本时，将该标签对应的全部归档和 `SHA256SUMS` 放入单独的空目录，检出该版本源码，执行 `bash scripts/smoke_release.sh PACKAGE-vVERSION /path/to/assets /path/to/pigo`。 [Pigo 扩展开发指南](https://github.com/jiangbo202/pigo/blob/main/docs/extensions.md)
 
 打标签前先运行 `--check`。它会验证版本和随包文件校验值。对于 Go 扩展，它也会检查 `extension.json` 的版本和可执行入口。发布工作流在编译前执行同样的检查。
 
