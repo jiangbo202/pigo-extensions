@@ -17,7 +17,15 @@ case "$package" in
   pigo-memory)
     python3 scripts/smoke_memory.py "$pigo" "$agent"
     python3 scripts/smoke_review.py "$pigo" "$agent" ;;
-  subagents) python3 scripts/smoke_subagents.py "$pigo" "$agent" ;;
+  subagents)
+    python3 scripts/smoke_subagents.py "$pigo" "$agent"
+    if [[ "$("$pigo" --help)" == *--model-profile* ]]; then
+      for mode in saved environment command; do
+        mkdir "$scratch/$mode"
+        "$pigo" --agent-dir "$scratch/$mode/agent" package install "$scratch/package"
+        python3 scripts/smoke_subagents.py "$pigo" "$scratch/$mode/agent" "$mode"
+      done
+    fi ;;
   mcp-adapter) python3 scripts/smoke_mcp_adapter.py "$pigo" "$agent" ;;
   project-checks) "$pigo" --agent-dir "$agent" --resources | grep -E '^skills[[:space:]]+project-checks[[:space:]]' ;;
   web-access) "$pigo" --agent-dir "$agent" --resources | grep -E '^extensions[[:space:]]+web-access[[:space:]]' ;;

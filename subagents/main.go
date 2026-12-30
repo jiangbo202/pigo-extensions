@@ -18,6 +18,10 @@ import (
 const extensionID = "subagents"
 
 type toolHost struct {
+	ModelSocket  string   `json:"model_socket,omitempty"`
+	Pigo         string   `json:"pigo,omitempty"`
+	Thinking     string   `json:"thinking,omitempty"`
+	Fast         bool     `json:"fast,omitempty"`
 	Workspace    string   `json:"workspace"`
 	Model        string   `json:"model"`
 	SessionID    string   `json:"session_id"`

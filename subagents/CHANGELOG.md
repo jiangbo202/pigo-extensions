@@ -1,6 +1,12 @@
 # Subagents changelog
 
-## 1.0.0 (release candidate)
+## 1.1.0
+
+- Follow the active Pigo model, thinking level, fast mode and login by default on compatible hosts.
+- Preserve independent profiles and role overrides. Existing child profiles can opt in with `inheritModel`.
+- Keep child sessions read-only and separate across foreground, parallel and background workflows.
+
+## 1.0.0
 
 - Add read-only Reviewer and Oracle, configurable roles, and per-role model overrides.
 - Add bounded parallel, sequential, and dependency-based workflows with multiple numbered source excerpts per step.

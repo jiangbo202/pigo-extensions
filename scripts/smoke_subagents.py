@@ -2,6 +2,7 @@
 
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import os
 import re
 from pathlib import Path
 import subprocess
@@ -18,7 +19,9 @@ class Fixture(BaseHTTPRequestHandler):
     def do_POST(self):
         request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         names = {tool["function"]["name"] for tool in request["tools"]}
-        if self.path == "/child":
+        if self.server.shared:
+            assert self.path == "/parent" and self.headers.get("Authorization") == "Bearer shared-test-value"
+        if self.path == "/child" or (self.server.shared and names == {"read"}):
             assert names == {"read"}, names
             prompt = json.dumps(request["messages"], ensure_ascii=False)
             assert "2 | func main()" in prompt and "parent-only marker" not in prompt, prompt
@@ -113,21 +116,42 @@ def configure_model(profile, endpoint, provider):
     }]}))
 
 
-def main(pigo, agent):
+def main(pigo, agent, mode="independent"):
     with ThreadingHTTPServer(("127.0.0.1", 0), Fixture) as server:
         server.child_calls = 0
+        server.shared = mode != "independent"
         endpoint = f"http://127.0.0.1:{server.server_port}"
         child = agent.parent / "scout profile"
         workspace = agent.parent / "scout workspace"
-        child.mkdir()
+        env = os.environ.copy()
         workspace.mkdir()
         (workspace / SOURCE).write_text("package main\nfunc main() {}\n")
         configure_model(agent, endpoint + "/parent", "parent")
-        configure_model(child, endpoint + "/child", "scout")
+        if server.shared:
+            catalog = agent / "models.json"
+            data = json.loads(catalog.read_text())
+            provider = data["providers"][0]
+            del provider["noAuth"]
+            provider["credentialEnv"] = "PIGO_SCOUT_TEST_KEY"
+            catalog.write_text(json.dumps(data))
+            if mode in ("saved", "command"):
+                auth = agent / "auth.json"
+                auth.touch(mode=0o600, exist_ok=False)
+                key = "!printf shared-test-value" if mode == "command" else "shared-test-value"
+                auth.write_text(json.dumps({"parent": {"type": "api_key", "key": key}}))
+                child.mkdir()
+            else:
+                env["PIGO_SCOUT_TEST_KEY"] = "shared-test-value"
+            (agent / "AGENTS.md").write_text("parent-only marker")
+        else:
+            child.mkdir()
+            configure_model(child, endpoint + "/child", "scout")
         config = agent / "subagents.json"
         config.touch(mode=0o600, exist_ok=False)
         config.write_text(json.dumps({
-            "workspace": str(workspace), "pigo": pigo, "agentDir": str(child), "model": "scout/test",
+            "workspace": str(workspace),
+            **({"agentDir": str(child), "inheritModel": True} if mode == "saved" else {}),
+            **({} if server.shared else {"pigo": pigo, "agentDir": str(child), "model": "scout/test"}),
             "workflows": {"entry-point": {"mode": "dag", "tasks": json.loads(workflow_tasks("dag"))}},
         }))
         executable, = (agent / "packages/subagents").glob("*/extensions/subagents/scout")
@@ -138,7 +162,7 @@ def main(pigo, agent):
             result = subprocess.run(
                 [pigo, "--agent-dir", agent, "--no-session", "--mode", "json", "--allow-write", "--model", "parent/test",
                  "-p", "Delegate a question about the entry point. parent-only marker"],
-                capture_output=True, text=True, timeout=35,
+                env=env, capture_output=True, text=True, timeout=35,
             )
         finally:
             worker.terminate()
@@ -146,6 +170,11 @@ def main(pigo, agent):
             server.shutdown()
             thread.join()
         assert result.returncode == 0 and "Standalone Scout smoke passed" in result.stdout, (result.stdout, result.stderr)
+        assert "shared-test-value" not in result.stdout + result.stderr
+        for folder in ["extension-status", "subagents-jobs"]:
+            for path in (agent / folder).rglob("*"):
+                if path.is_file():
+                    assert b"shared-test-value" not in path.read_bytes(), path
         events = [json.loads(line) for line in result.stdout.splitlines()]
         progress = [event for event in events if event["type"] == "tool_progress"]
         assert len(progress) == 6, progress
@@ -153,6 +182,8 @@ def main(pigo, agent):
             assert event["tool_name"] in {DELEGATE, "subagents__workflow"} and event["tool_call_id"], event
             assert event["seq"] < next(e["seq"] for e in events
                                        if e["type"] == "tool_finished" and e["tool_call_id"] == event["tool_call_id"]), event
+        if server.shared:
+            assert not (child / "auth.json").exists()
         assert server.child_calls == 7, server.child_calls
         snapshots = agent / "extension-status/subagents"
         snapshot, = (p for p in snapshots.glob("*.json") if not p.name.endswith(".tasks.json"))
@@ -174,4 +205,4 @@ def main(pigo, agent):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], Path(sys.argv[2]))
+    main(sys.argv[1], Path(sys.argv[2]), *sys.argv[3:])

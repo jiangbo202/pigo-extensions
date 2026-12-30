@@ -21,6 +21,12 @@ import (
 const configName = "subagents.json"
 
 type configuration struct {
+	modelSocket        string
+	InheritModel       *bool `json:"inheritModel,omitempty"`
+	modelProfile       string
+	parentModel        string
+	thinking           string
+	fast               bool
 	Workspace          string                    `json:"workspace"`
 	Pigo               string                    `json:"pigo"`
 	AgentDir           string                    `json:"agentDir"`
@@ -61,8 +67,12 @@ func readConfig(scope string, host toolHost) (configuration, error) {
 	defer root.Close()
 	path := filepath.Join(scope, configName)
 	info, err := root.Lstat(configName)
+	if errors.Is(err, os.ErrNotExist) && slices.Contains(host.Capabilities, "child_model_profile") {
+		cfg.FollowWorkspace = true
+		return cfg.withHost(scope, host)
+	}
 	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 || info.Size() > 32<<10 {
-		return cfg, fmt.Errorf("create %s as a private file (chmod 600) with workspace, pigo, agentDir and model", path)
+		return cfg, fmt.Errorf("create %s as a private file (chmod 600)", path)
 	}
 	file, err := root.OpenFile(configName, os.O_RDONLY|syscall.O_NONBLOCK, 0)
 	if err != nil {
@@ -75,6 +85,30 @@ func readConfig(scope string, host toolHost) (configuration, error) {
 	data, err := io.ReadAll(io.LimitReader(file, (32<<10)+1))
 	if err != nil || len(data) > 32<<10 || json.Unmarshal(data, &cfg) != nil {
 		return cfg, fmt.Errorf("invalid configuration in %s", path)
+	}
+	return cfg.withHost(scope, host)
+}
+
+func (cfg configuration) withHost(scope string, host toolHost) (configuration, error) {
+	path := filepath.Join(scope, configName)
+	// Explicit child profiles predate inheritance and may have their own account.
+	inherit := cfg.AgentDir == ""
+	if cfg.InheritModel != nil {
+		inherit = *cfg.InheritModel
+	}
+	if inherit {
+		if !slices.Contains(host.Capabilities, "child_model_profile") {
+			return cfg, errors.New("shared model login requires a Pigo host with child_model_profile support; upgrade Pigo or configure an independent agentDir")
+		}
+		if cfg.Workspace == "" {
+			cfg.FollowWorkspace = true
+		}
+		cfg.modelProfile = scope
+		cfg.modelSocket = host.ModelSocket
+		cfg.parentModel, cfg.thinking, cfg.fast = host.Model, host.Thinking, host.Fast
+	}
+	if cfg.Pigo == "" {
+		cfg.Pigo = host.Pigo
 	}
 	if cfg.FollowWorkspace {
 		if cfg.Workspace != "" || !filepath.IsAbs(host.Workspace) {
@@ -166,12 +200,16 @@ func run(ctx context.Context, scope, name string, args toolArgs, host toolHost) 
 
 func (cfg *configuration) validateChild(scope string) error {
 	provider, model, ok := strings.Cut(cfg.Model, "/")
-	if !filepath.IsAbs(cfg.Pigo) || !filepath.IsAbs(cfg.AgentDir) || !ok || provider == "" || model == "" {
+	validProfile := filepath.IsAbs(cfg.AgentDir) || (cfg.AgentDir == "" && cfg.modelProfile != "")
+	if !filepath.IsAbs(cfg.Pigo) || !validProfile || !ok || provider == "" || model == "" {
 		return errors.New("configure an absolute pigo path, a dedicated absolute agentDir, and a provider/model in subagents.json")
 	}
 	pigo, err := os.Stat(cfg.Pigo)
 	if err != nil || !pigo.Mode().IsRegular() || pigo.Mode().Perm()&0111 == 0 {
 		return errors.New("configured pigo path must point to an executable file")
+	}
+	if cfg.AgentDir == "" {
+		return nil // shared models use a fresh, empty child profile per process
 	}
 	profilePath, err := filepath.EvalSymlinks(cfg.AgentDir)
 	if err != nil {
@@ -181,7 +219,7 @@ func (cfg *configuration) validateChild(scope string) error {
 	if err != nil {
 		return errors.New("could not resolve the parent Pigo agent directory")
 	}
-	if profilePath == hostPath {
+	if profilePath == hostPath || (cfg.modelProfile != "" && strings.HasPrefix(profilePath, hostPath+string(os.PathSeparator))) {
 		return errors.New("Scout agentDir must be separate from the parent Pigo agent directory")
 	}
 	profile, err := os.OpenRoot(profilePath)
@@ -308,13 +346,33 @@ func (cfg configuration) delegateWithSession(ctx context.Context, task, evidence
 	if cfg.childRPC {
 		mode = "rpc"
 	}
+	if cfg.AgentDir == "" && cfg.modelProfile != "" {
+		// Keep credentials, instructions and session files out of the tool workspace.
+		cfg.AgentDir, err = os.MkdirTemp("", "pigo-child-profile-")
+		if err != nil {
+			return "", err
+		}
+		defer os.RemoveAll(cfg.AgentDir)
+	}
 	args := []string{"--agent-dir", cfg.AgentDir, "--mode", mode,
 		"--allow-write=false", "--allow-overwrite=false", "--allow-bash=false", "--stream=false",
 		"--output-tokens", "768", "--append-system", instructions}
-	if cfg.childRPC {
+	if cfg.childRPC || cfg.modelProfile != "" {
 		args = append(args, "--read-only")
-	} else {
+	}
+	if !cfg.childRPC {
 		args = append(args, "-p", prompt)
+	}
+	if cfg.modelProfile != "" {
+		args = append(args, "--model-profile", cfg.modelProfile)
+		if resumeID == "" && cfg.Model == cfg.parentModel {
+			if cfg.thinking != "" {
+				args = append(args, "--thinking", cfg.thinking)
+			}
+			if cfg.fast {
+				args = append(args, "--fast")
+			}
+		}
 	}
 	if sessionDir == "" {
 		args = append(args, "--no-session")
@@ -337,6 +395,12 @@ func (cfg configuration) delegateWithSession(ctx context.Context, task, evidence
 	// extensions and files outside the excerpt. Inherit the host's process group.
 	cmd.Dir = scratch
 	cmd.Env = []string{"HOME=" + scratch, "TMPDIR=" + scratch, "PATH=/usr/bin:/bin", "LANG=C.UTF-8"}
+	if cfg.modelSocket != "" && cfg.Model == cfg.parentModel {
+		cmd.Env = append(cmd.Env, "PIGO_CHILD_MODEL_SOCKET="+cfg.modelSocket)
+		if resumeID != "" {
+			cmd.Args = append(cmd.Args, "--model", cfg.Model)
+		}
+	}
 	var output boundedReply
 	if cfg.childRPC {
 		err = runChildRPC(cmd, prompt, &output)

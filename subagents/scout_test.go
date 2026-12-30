@@ -99,3 +99,34 @@ func TestScoutCancelsChildProcess(t *testing.T) {
 		t.Fatal("child did not stop")
 	}
 }
+
+func TestProfileInheritance(t *testing.T) {
+	scope := t.TempDir()
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	host := toolHost{Workspace: t.TempDir(), Pigo: exe, Model: "parent/current", Thinking: "high", Fast: true, Capabilities: []string{"child_model_profile", "child_session_rpc"}}
+	cfg, err := readConfig(scope, host)
+	if err != nil || cfg.modelProfile != scope || cfg.AgentDir != "" || cfg.Model != host.Model || cfg.Pigo != exe || cfg.Workspace != host.Workspace || !cfg.fast || cfg.thinking != "high" || !cfg.childRPC {
+		t.Fatalf("default config %+v, %v", cfg, err)
+	}
+	if err := cfg.validateChild(scope); err != nil {
+		t.Fatal(err)
+	}
+	legacy := configuration{AgentDir: t.TempDir(), FollowWorkspace: true, Model: "other/model"}
+	cfg, err = legacy.withHost(scope, host)
+	if err != nil || cfg.modelProfile != "" || cfg.Model != legacy.Model || cfg.AgentDir != legacy.AgentDir {
+		t.Fatal("explicit child configuration was overridden")
+	}
+	shared := true
+	legacy.InheritModel = &shared
+	cfg, err = legacy.withHost(scope, host)
+	if err != nil || cfg.modelProfile != scope || cfg.Model != legacy.Model {
+		t.Fatal("explicit model override lost")
+	}
+	host.Capabilities = nil
+	if _, err := legacy.withHost(scope, host); err == nil {
+		t.Fatal("unsupported host allowed model sharing")
+	}
+}
