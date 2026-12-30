@@ -1,6 +1,6 @@
 {
   "id": "web-access",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "protocolMin": 1,
   "protocolMax": 1,
   "entry": "search",

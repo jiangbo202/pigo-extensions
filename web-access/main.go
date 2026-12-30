@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-const extensionVersion = "1.0.0"
+const extensionVersion = "1.0.1"
 
 type request struct {
 	ID     int    `json:"id"`
