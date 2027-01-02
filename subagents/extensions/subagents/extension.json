@@ -1,6 +1,6 @@
 {
   "id": "subagents",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "protocolMin": 1,
   "protocolMax": 1,
   "entry": "scout",
@@ -101,7 +101,7 @@
         },
         {
           "name": "background",
-          "description": "Queue this workflow for a separately running Subagents worker.",
+          "description": "Queue this workflow in the background. Compatible hosts start a worker on demand.",
           "type": "boolean"
         },
         {

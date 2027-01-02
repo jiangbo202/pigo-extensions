@@ -155,7 +155,9 @@ def main(pigo, agent, mode="independent"):
             "workflows": {"entry-point": {"mode": "dag", "tasks": json.loads(workflow_tasks("dag"))}},
         }))
         executable, = (agent / "packages/subagents").glob("*/extensions/subagents/scout")
-        worker = subprocess.Popen([executable, "worker", agent])
+        # Older Pigo releases have no background_worker capability.
+        automatic = os.getenv("PIGO_TEST_AUTO_WORKER") == "1"
+        worker = None if automatic else subprocess.Popen([executable, "worker", agent])
         thread = Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
@@ -165,11 +167,14 @@ def main(pigo, agent, mode="independent"):
                 env=env, capture_output=True, text=True, timeout=35,
             )
         finally:
-            worker.terminate()
-            worker.wait(timeout=5)
+            if worker is not None:
+                worker.terminate()
+                worker.wait(timeout=5)
             server.shutdown()
             thread.join()
         assert result.returncode == 0 and "Standalone Scout smoke passed" in result.stdout, (result.stdout, result.stderr)
+        if automatic:
+            assert "Worker active." in result.stdout and "Start the Subagents worker" not in result.stdout
         assert "shared-test-value" not in result.stdout + result.stderr
         for folder in ["extension-status", "subagents-jobs"]:
             for path in (agent / folder).rglob("*"):

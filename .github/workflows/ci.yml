@@ -77,7 +77,7 @@ jobs:
           go vet ./...
           go test -race ./...
       - name: Build and install extension candidates
-        run: bash scripts/smoke_packages.sh "$RUNNER_TEMP/pigo"
+        run: PIGO_TEST_AUTO_WORKER=1 bash scripts/smoke_packages.sh "$RUNNER_TEMP/pigo"
 
   stable:
     runs-on: ubuntu-24.04

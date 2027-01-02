@@ -85,7 +85,13 @@ func openQueue(scope string) (*jobQueue, error) {
 }
 
 func queueLock(root *jobQueue, name string, nonblocking bool) (*os.File, error) {
-	lock, err := root.OpenFile(name, os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW, 0600)
+	// Multiple submitters can race on the first open. If another process
+	// created the lock, open that same file without following symlinks.
+	const flags = os.O_RDWR | syscall.O_NOFOLLOW
+	lock, err := root.OpenFile(name, flags|os.O_CREATE|os.O_EXCL, 0600)
+	if errors.Is(err, os.ErrExist) || errors.Is(err, os.ErrNotExist) {
+		lock, err = root.OpenFile(name, flags, 0)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -205,8 +211,11 @@ func enqueueWorkflow(scope string, host toolHost, args toolArgs, delivery string
 		delivery = "follow_up"
 	}
 	job := workflowJob{ID: rand.Text(), Owner: host.SessionID, Status: "queued", Host: host, Args: args, CreatedAt: time.Now().UTC(), Label: label, Delivery: delivery}
-	if err := saveJob(root, job); err != nil {
+	if err := queueJob(root, job, args.autoWorker); err != nil {
 		return "", err
+	}
+	if args.autoWorker {
+		return fmt.Sprintf("Queued workflow %s. Worker active.", job.ID), nil
 	}
 	return fmt.Sprintf("Queued workflow %s. Start the Subagents worker for this agent directory if it is not running.", job.ID), nil
 }
@@ -233,11 +242,16 @@ func manageJobs(ctx context.Context, scope, owner string, args toolArgs) (string
 			}
 		}
 	}
-	result, _, err := inspectJob(scope, owner, args.Action, args.ID)
+	result, _, err := jobAction(scope, owner, args)
 	return result, err
 }
 
 func inspectJob(scope, owner, action, id string) (string, bool, error) {
+	return jobAction(scope, owner, toolArgs{Action: action, ID: id})
+}
+
+func jobAction(scope, owner string, args toolArgs) (string, bool, error) {
+	action, id := args.Action, args.ID
 	root, err := openQueue(scope)
 	if err != nil {
 		return "", false, err
@@ -295,7 +309,7 @@ func inspectJob(scope, owner, action, id string) (string, bool, error) {
 		previousID := job.ID
 		job.ID, job.Status, job.Result, job.CreatedAt = rand.Text(), "queued", "", time.Now().UTC()
 		job.CompletedAt = 0
-		if err := saveJob(root, job); err != nil {
+		if err := queueJob(root, job, args.autoWorker); err != nil {
 			return "", false, err
 		}
 		return fmt.Sprintf("Queued retry %s from workflow %s.", job.ID, previousID), false, nil
@@ -331,18 +345,31 @@ func workQueue(ctx context.Context, scope string) error {
 	if err != nil {
 		return fmt.Errorf("could not acquire Subagents worker lock: %w", err)
 	}
+	return serveQueue(ctx, root, worker, 0)
+}
+
+func serveQueue(ctx context.Context, root *jobQueue, worker *os.File, idle time.Duration) error {
 	defer worker.Close()
+	lastActive := time.Now()
 	ticker := time.NewTicker(200 * time.Millisecond)
 	defer ticker.Stop()
 	for ctx.Err() == nil {
-		job, err := claimJob(root)
+		var release *os.File
+		if idle > 0 && time.Since(lastActive) >= idle {
+			release = worker
+		}
+		job, err := claimJob(root, release)
 		if err != nil {
 			return err
+		}
+		if job.ID == "" && release != nil {
+			return nil
 		}
 		if job.ID != "" {
 			if err := executeJob(ctx, root, job); err != nil {
 				return err
 			}
+			lastActive = time.Now()
 			continue
 		}
 		select {
@@ -353,7 +380,7 @@ func workQueue(ctx context.Context, scope string) error {
 	return nil
 }
 
-func claimJob(root *jobQueue) (workflowJob, error) {
+func claimJob(root *jobQueue, release *os.File) (workflowJob, error) {
 	lock, err := queueLock(root, "queue.lock", false)
 	if err != nil {
 		return workflowJob{}, err
@@ -383,6 +410,11 @@ func claimJob(root *jobQueue) (workflowJob, error) {
 		}
 	}
 	if next.ID == "" {
+		// Release ownership while queue.lock still excludes producers. A concurrent
+		// enqueue either gets claimed above or observes an unlocked worker.lock.
+		if release != nil {
+			return workflowJob{}, release.Close()
+		}
 		return workflowJob{}, nil
 	}
 	next.Status = "running"
@@ -686,7 +718,7 @@ func resumeJob(scope, owner string, args toolArgs) (string, error) {
 	}
 	job := workflowJob{ID: id, Owner: owner, Status: "queued", Host: original.Host, CreatedAt: time.Now().UTC(), Label: original.Label, Delivery: original.Delivery,
 		Args: toolArgs{Mode: "single", TasksJSON: string(data)}, ResumeID: strings.TrimSuffix(sessionName, ".jsonl")}
-	if err := saveJob(root, job); err != nil {
+	if err := queueJob(root, job, args.autoWorker); err != nil {
 		root.RemoveAll(dir)
 		return "", err
 	}

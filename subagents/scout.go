@@ -39,6 +39,7 @@ type configuration struct {
 }
 
 type toolArgs struct {
+	autoWorker bool   // set by the host, never decoded from model arguments
 	Agent      string `json:"agent"`
 	Path       string `json:"path"`
 	Task       string `json:"task"`
@@ -134,6 +135,7 @@ func (cfg configuration) withHost(scope string, host toolHost) (configuration, e
 }
 
 func run(ctx context.Context, scope, name string, args toolArgs, host toolHost) (string, error) {
+	args.autoWorker = slices.Contains(host.Capabilities, "background_worker")
 	if name == "jobs" {
 		if args.Action != "list" && args.Action != "status" && args.Action != "wait" && args.Action != "transcript" {
 			return "", errors.New("use jobs for list, status, wait, or transcript")

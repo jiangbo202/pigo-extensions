@@ -4,19 +4,19 @@ Subagents is an optional Pigo package for read-only delegation and workflows. It
 
 ## Install
 
-Use a Pigo binary that supports platform-specific extension packages and a model that supports tool calls. Use the current Pigo build for child RPC, task inspection, and interactive completion delivery. Shared login requires Pigo v0.1.10 or later and user-scope installation. Install the release with the following command.
+Use a Pigo binary that supports platform-specific extension packages and a model that supports tool calls. Use the current Pigo build for child RPC, task inspection, and interactive completion delivery. Shared login requires Pigo v0.1.10 or later and user-scope installation. Automatic worker startup requires Pigo v0.1.11 or later.
 
 ```sh
-pigo package install github:jiangbo202/pigo-extensions/subagents@1.1.0
+pigo package install github:jiangbo202/pigo-extensions/subagents@1.2.0
 ```
 
 For a local build, run these commands from the `pigo-extensions` repository. The example uses macOS ARM64. Select the archive that matches your Pigo executable.
 
 ```sh
 stage=$(mktemp -d)
-python3 scripts/build_release.py subagents-v1.1.0 "$stage/assets"
+python3 scripts/build_release.py subagents-v1.2.0 "$stage/assets"
 mkdir "$stage/package"
-tar -xzf "$stage/assets/subagents_1.1.0_darwin_arm64.tar.gz" -C "$stage/package"
+tar -xzf "$stage/assets/subagents_1.2.0_darwin_arm64.tar.gz" -C "$stage/package"
 ../pigo/pigo package install "$stage/package"
 ```
 
@@ -61,7 +61,7 @@ In the parent session's agent directory, create `subagents.json`. Replace the ab
 
 Start the parent Pigo as usual and ask “请用 Scout 子代理检查 `cmd/pigo/main.go`，告诉我 `main()` 在哪一行，以及它最后调用了什么。” Look for the `subagents__delegate` call and compare its answer with the numbered source in its tool result. Use a small line range for files that exceed 8 KiB of numbered source. While the tool is running, Ctrl+C stops the child along with the parent call.
 
-To verify background execution, start the worker using the same parent agent directory, then ask Pigo to run the Scout task in the background. Check the job in `/extension-tasks`, press Enter to inspect it, and look for the completion message in the originating conversation. A result already delivered to a saved session is skipped when you resume that session.
+To verify background execution, ask Pigo to run the Scout task in the background. Check the job in `/extension-tasks`, press Enter to inspect it, and look for the completion message in the originating conversation. A result already delivered to a saved session is skipped when you resume that session.
 
 The child uses a temporary working directory and read-only tools. The configured provider receives only the supplied task text and excerpts as project context. The built-in roles are `scout`, `reviewer`, and `oracle`. Add a user-defined role with an `agents` object, for example `"agents":{"planner":{"instructions":"Compare implementation options.","model":"provider/model-id"}}`. The model override is optional. With a host supporting extension context, omit `model` to use the current parent model, or set `followWorkspace: true` in place of a fixed `workspace`.
 
@@ -73,10 +73,12 @@ A task can provide an `output_schema` to require a single JSON value that passes
 
 Save reusable workflows in the `workflows` object of `subagents.json`. Each name maps to an object with `mode`, a `tasks` array, and an optional `description`. Discover the names with `subagents__list_workflows`, then pass `preset` to `subagents__workflow`. An optional `task` adds input to each step for this run. Background jobs retain the expanded task definitions when queued.
 
-For longer workflows, run the worker from a separate terminal using the same user agent directory as the parent. Here is the command for the default directory.
+On a compatible host, the first background submission, retry or continuation starts a worker automatically. Concurrent submissions share one worker per user agent directory. It exits after 30 seconds without work. Foreground calls and status queries never start one. Saved credentials allow work to continue after the parent exits if the workspace remains available. Environment and command credentials require the original parent to stay open.
+
+For older hosts or an optional long-running worker, run this command before queuing work. A manual worker stays active until stopped and handles new tasks without a second worker.
 
 ```sh
-"$HOME/.pigo/agent/packages/subagents/1.1.0/extensions/subagents/scout" worker "$HOME/.pigo/agent"
+"$HOME/.pigo/agent/packages/subagents/1.2.0/extensions/subagents/scout" worker "$HOME/.pigo/agent"
 ```
 
 Set `background: true` on the workflow tool to queue it. An optional `label` appears in the job list. The worker runs one queued workflow at a time, with a two-minute deadline per workflow, and stores its result under `subagents-jobs/`. Background tasks read their configured workspace again when the worker starts them. Use `subagents__jobs` with `list`, `status`, `wait`, or `transcript`. For a transcript, provide the job ID and the one-based step number. Background steps save Pigo session records locally, and deleting a finished job removes its records. Use `subagents__job_control` with `stop` to cancel, or `delete` to remove a finished record, or `resume` with the job ID, a step and a new task to queue a follow-up from a successful child. Resume copies the source session into a new record and leaves the original transcript available. The host applies its write approval rules to these control actions. On a compatible Pigo build, the active session's queued, running, and finished counts appear beside the editor.

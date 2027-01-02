@@ -18,7 +18,7 @@ Pigo 扩展包可以单独安装、启用和升级。每个包在自己的 `pack
 
 在各包的 README 中查看安装命令、运行要求和使用示例。Pigo 默认安装到用户范围并启用该版本。支持项目安装的包可在可信项目中使用 `--local`。在安装命令中传入本地包路径时，使用绝对路径可避免路径随工作目录变化。
 
-这些包均可按需安装。Subagents 的后台任务由扩展 worker 执行。新版 Pigo 提供通用的 `/extension-tasks` 面板与会话通知接口。
+这些包均可按需安装。Subagents 1.2.0 配合支持自动启动的宿主时，提交后台任务会按需启动 worker，空闲 30 秒后自动退出。新版 Pigo 提供通用的 `/extension-tasks` 面板与会话通知接口。
 
 用 `pigo package list` 查看状态，用 `pigo package disable ID` 停用扩展。验证全新安装时，可以使用 `test_dir="$(mktemp -d)"`，并把安装和试用命令都指向 `pigo --agent-dir "$test_dir"`。
 

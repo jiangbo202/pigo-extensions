@@ -23,7 +23,7 @@ case "$package" in
       for mode in saved environment command; do
         mkdir "$scratch/$mode"
         "$pigo" --agent-dir "$scratch/$mode/agent" package install "$scratch/package"
-        python3 scripts/smoke_subagents.py "$pigo" "$scratch/$mode/agent" "$mode"
+        PIGO_TEST_AUTO_WORKER=1 python3 scripts/smoke_subagents.py "$pigo" "$scratch/$mode/agent" "$mode"
       done
     fi ;;
   mcp-adapter) python3 scripts/smoke_mcp_adapter.py "$pigo" "$agent" ;;

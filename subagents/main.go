@@ -59,10 +59,16 @@ type outcome struct {
 }
 
 func main() {
-	if len(os.Args) == 3 && os.Args[1] == "worker" {
+	if len(os.Args) == 3 && (os.Args[1] == "worker" || os.Args[1] == "auto-worker") {
 		ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer cancel()
-		if err := workQueue(ctx, os.Args[2]); err != nil {
+		var err error
+		if os.Args[1] == "auto-worker" {
+			err = autoWorker(ctx, os.Args[2], workerIdle)
+		} else {
+			err = workQueue(ctx, os.Args[2])
+		}
+		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}

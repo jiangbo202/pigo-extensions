@@ -1,5 +1,10 @@
 # Subagents changelog
 
+## 1.2.0
+
+- Start one background worker per user profile on submission, retry or resume on compatible Pigo hosts. Reuse existing workers and exit automatically after 30 idle seconds.
+- Keep the manual worker available for older hosts and persistent queues.
+
 ## 1.1.0
 
 - Follow the active Pigo model, thinking level, fast mode and login by default on compatible hosts.
